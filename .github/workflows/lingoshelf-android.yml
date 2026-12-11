@@ -27,7 +27,7 @@ jobs:
           channel: stable
           flutter-version: ${{ steps.flutter.outputs.version }}
           cache: true
-      - name: Prepare build inputs
+      - name: Install Android packages and generate Dart sources
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
           flutter pub get
