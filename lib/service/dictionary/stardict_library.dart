@@ -23,7 +23,12 @@ final starDictLibrary = StarDictLibrary(
   },
 );
 
-typedef InstalledStarDict = ({String id, String title, int wordCount});
+typedef InstalledStarDict = ({
+  String id,
+  String title,
+  int wordCount,
+  String? catalogId,
+});
 
 class StarDictLibrary {
   StarDictLibrary({
@@ -43,7 +48,7 @@ class StarDictLibrary {
     return _factory.openDatabase(
       path.join(directory, 'catalog.db'),
       options: sqlite.OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
           await db.execute('''
@@ -52,7 +57,8 @@ class StarDictLibrary {
               title TEXT NOT NULL,
               count INTEGER NOT NULL,
               sequence TEXT NOT NULL,
-              sort_order INTEGER NOT NULL
+              sort_order INTEGER NOT NULL,
+              catalog_id TEXT UNIQUE
             )
           ''');
           await db.execute('''
@@ -81,6 +87,16 @@ class StarDictLibrary {
             'CREATE INDEX synonym_word ON synonyms(dictionary, ordinal)',
           );
         },
+        onUpgrade: (db, oldVersion, _) async {
+          if (oldVersion < 2) {
+            await db.execute(
+              'ALTER TABLE dictionaries ADD COLUMN catalog_id TEXT',
+            );
+            await db.execute(
+              'CREATE UNIQUE INDEX dictionary_catalog_id ON dictionaries(catalog_id)',
+            );
+          }
+        },
       ),
     );
   }
@@ -96,6 +112,7 @@ class StarDictLibrary {
             id: row['id'] as String,
             title: row['title'] as String,
             wordCount: row['count'] as int,
+            catalogId: row['catalog_id'] as String?,
           ),
         )
         .toList();
@@ -115,7 +132,10 @@ class StarDictLibrary {
     await batch.commit(noResult: true);
   }
 
-  Future<InstalledStarDict> importFiles(List<String> files) async {
+  Future<InstalledStarDict> importFiles(
+    List<String> files, {
+    String? catalogId,
+  }) async {
     final directory = Directory(await _directory()).absolute;
     await directory.create(recursive: true);
     final staging = await directory.createTemp('import-');
@@ -139,6 +159,7 @@ class StarDictLibrary {
           'count': info.wordCount,
           'sequence': info.sequence,
           'sort_order': order,
+          'catalog_id': catalogId,
         });
         var count = 0;
         var batch = txn.batch();
@@ -185,6 +206,7 @@ class StarDictLibrary {
         id: id,
         title: prepared.info.title,
         wordCount: prepared.info.wordCount,
+        catalogId: catalogId,
       );
     } catch (_) {
       if (await data.exists()) await data.delete();

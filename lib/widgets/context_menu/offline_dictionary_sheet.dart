@@ -3,10 +3,12 @@ import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/vocabulary_entry.dart';
 import 'package:anx_reader/page/settings_page/offline_dictionaries.dart';
 import 'package:anx_reader/page/vocabulary_page.dart';
+import 'package:anx_reader/service/dictionary/dictionary_catalog.dart';
 import 'package:anx_reader/service/dictionary/stardict_library.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 Future<void> showOfflineDictionary(
   NavigatorState navigator, {
@@ -165,7 +167,7 @@ class _OfflineDictionarySheetState extends State<_OfflineDictionarySheet> {
                   itemCount: entries.length,
                   itemBuilder: (context, index) {
                     final entry = entries[index];
-                    return CheckboxListTile(
+                    final tile = CheckboxListTile(
                       value: _selected.contains(entry),
                       onChanged: _saving
                           ? null
@@ -185,6 +187,25 @@ class _OfflineDictionarySheetState extends State<_OfflineDictionarySheet> {
                           entry.definition,
                         ].join('\n'),
                       ),
+                    );
+                    final source = DictionaryPack.originalWiktionaryEntry(
+                      entry.source,
+                      entry.term,
+                    );
+                    if (source == null) return tile;
+                    return Row(
+                      children: [
+                        Expanded(child: tile),
+                        IconButton(
+                          tooltip: l10n.dictionaryOpenSource,
+                          onPressed: () => launchUrl(
+                            source,
+                            mode: LaunchMode.externalApplication,
+                          ),
+                          icon: const Icon(Icons.open_in_new, size: 18),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
                     );
                   },
                 );

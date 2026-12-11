@@ -3,6 +3,8 @@ import 'package:anx_reader/service/dictionary/stardict_library.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import 'dictionary_catalog_page.dart';
+
 class OfflineDictionariesPage extends StatefulWidget {
   const OfflineDictionariesPage({super.key});
 
@@ -53,6 +55,35 @@ class _OfflineDictionariesPageState extends State<OfflineDictionariesPage> {
     }
     await starDictLibrary.importFiles(paths);
   });
+
+  Future<void> _openCatalog() async {
+    final installed = await _dictionaries.then<List<InstalledStarDict>?>(
+      (dictionaries) => dictionaries,
+      onError: (Object _) => null,
+    );
+    if (!mounted || _busy) return;
+    if (installed == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.of(context).dictionaryOperationFailed)),
+      );
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DictionaryCatalogPage(
+          installedIds: installed
+              .map((dictionary) => dictionary.catalogId)
+              .nonNulls
+              .toSet(),
+          onInstalled: () {
+            if (mounted) {
+              setState(() => _dictionaries = starDictLibrary.list());
+            }
+          },
+        ),
+      ),
+    );
+  }
 
   Future<void> _remove(InstalledStarDict dictionary) async {
     final l10n = L10n.of(context);
@@ -167,10 +198,22 @@ class _OfflineDictionariesPageState extends State<OfflineDictionariesPage> {
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.all(16),
-        child: FilledButton.icon(
-          onPressed: _busy ? null : _import,
-          icon: const Icon(Icons.file_open_outlined),
-          label: Text(l10n.dictionaryImport),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton.icon(
+              onPressed: _busy ? null : _openCatalog,
+              icon: const Icon(Icons.download_outlined),
+              label: Text(l10n.dictionaryCatalog),
+            ),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _import,
+              icon: const Icon(Icons.file_open_outlined),
+              label: Text(l10n.dictionaryImport),
+            ),
+          ],
         ),
       ),
     );

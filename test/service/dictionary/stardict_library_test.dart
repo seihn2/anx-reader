@@ -83,6 +83,52 @@ void main() {
     expect((await library.lookup('run')).first.source, 'b');
   });
 
+  test('catalog installs keep existing dictionaries and reject duplicates', () async {
+    final directory = Directory(path.join(workspace.path, 'library'));
+    await directory.create();
+    final v1 = await databaseFactoryFfi.openDatabase(
+      path.join(directory.path, 'catalog.db'),
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) => db.execute('''
+          CREATE TABLE dictionaries (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, count INTEGER NOT NULL,
+            sequence TEXT NOT NULL, sort_order INTEGER NOT NULL
+          )
+        '''),
+      ),
+    );
+    await v1.insert('dictionaries', {
+      'id': 'existing',
+      'title': 'Imported manually',
+      'count': 42,
+      'sequence': 'm',
+      'sort_order': 0,
+    });
+    await v1.close();
+    final existing = (await library.list()).single;
+    expect(existing.catalogId, isNull);
+    expect(existing.title, 'Imported manually');
+
+    // Use an independent library for install operations with a complete schema.
+    final catalog = StarDictLibrary(
+      directory: () async => path.join(workspace.path, 'catalog'),
+      factory: databaseFactoryFfi,
+    );
+    addTearDown(catalog.close);
+    final files = await _fixture(workspace, 'catalog-test');
+    final paths = files.map((file) => file.path).toList();
+    final first = await catalog.importFiles(paths, catalogId: 'en-en');
+    await expectLater(
+      catalog.importFiles(paths, catalogId: 'en-en'),
+      throwsA(isA<DatabaseException>()),
+    );
+    expect((await catalog.list()).single.catalogId, 'en-en');
+    await catalog.remove(first.id);
+    final next = await catalog.importFiles(paths, catalogId: 'en-en');
+    expect(next.catalogId, 'en-en');
+  });
+
   test('rejects unsafe ZIP paths and rolls back a truncated index', () async {
     final archive = Archive()..addFile(ArchiveFile('../invalid.ifo', 1, [0]));
     final bundle = File(path.join(workspace.path, 'bad.zip'));
