@@ -15,6 +15,15 @@ Future<void> checkUpdate(bool manualCheck) async {
   if (!EnvVar.enableCheckUpdate) {
     return;
   }
+  if (Platform.isAndroid) {
+    if (manualCheck) {
+      await launchUrl(
+        Uri.parse('https://github.com/seihn2/anx-reader/releases/latest'),
+        mode: LaunchMode.externalApplication,
+      );
+    }
+    return;
+  }
   // if is today
   if (!manualCheck &&
       DateTime.now().difference(Prefs().lastShowUpdate) <
@@ -107,3 +116,5 @@ $body'''),
     }
   }
 }
+import 'dart:io';
+
