@@ -21,7 +21,7 @@ const filter = NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT
 const acceptNode = node => {
     if (node.nodeType === 1) {
         const name = node.tagName.toLowerCase()
-        if (name === 'script' || name === 'style') return NodeFilter.FILTER_REJECT
+        if (['script', 'style', 'rt', 'rp'].includes(name)) return NodeFilter.FILTER_REJECT
         
         // Skip translation elements to preserve CFI calculations
         if (node.classList && node.classList.contains('translated-text')) {

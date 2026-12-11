@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/dao/book.dart';
 import 'package:anx_reader/dao/book_note.dart';
+import 'package:anx_reader/enums/lang_list.dart';
 import 'package:anx_reader/enums/page_turn_mode.dart';
 import 'package:anx_reader/enums/reading_info.dart';
 import 'package:anx_reader/enums/translation_mode.dart';
@@ -47,6 +48,7 @@ import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/diagr
 import 'package:anx_reader/widgets/reading_page/more_settings/page_turning/types_and_icons.dart';
 import 'package:anx_reader/widgets/reading_page/style_widget.dart';
 import 'package:battery_plus/battery_plus.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -142,9 +144,24 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
   }
 
   void setTranslationMode(TranslationModeEnum mode) {
+    final options = jsonEncode([
+      Prefs().fullTextTranslateFrom.code,
+      Prefs().fullTextTranslateTargets.map((language) => language.code).toList(),
+      Prefs().fullTextTranslateService.name,
+      Prefs().fullTextTranslationNotes,
+    ]);
+    final signature = sha256.convert(utf8.encode(options)).toString();
     webViewController.execute('''
       if (typeof reader !== 'undefined' && typeof reader.view !== 'undefined' && reader.view.setTranslationMode) {
-        reader.view.setTranslationMode('${mode.code}');
+        reader.view.setTranslationMode('${mode.code}', '$signature');
+      }
+      ''');
+  }
+
+  void setFurigana(bool enabled) {
+    webViewController.execute('''
+      if (typeof reader !== 'undefined') {
+        reader.view.setFurigana?.($enabled);
       }
       ''');
   }
@@ -656,44 +673,50 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
 
   Future<void> setHandler(EpubWebViewController controller) async {
     controller.addJavaScriptHandler(
-        handlerName: 'onLoadEnd',
-        callback: (args) {
-          widget.onLoadEnd();
-        });
+      handlerName: 'onLoadEnd',
+      callback: (args) {
+        if (!mounted) return;
+        setTranslationMode(Prefs().getBookTranslationMode(widget.book.id));
+        setFurigana(Prefs().bookFurigana(widget.book.id));
+        widget.onLoadEnd();
+      },
+    );
 
     controller.addJavaScriptHandler(
-        handlerName: 'onRelocated',
-        callback: (args) {
-          Map<String, dynamic> location = args[0];
-          if (cfi == location['cfi']) return;
-          // if (chapterHref != location['chapterHref']) {
-          //   refreshToc();
-          // }
-          setState(() {
-            cfi = location['cfi'] ?? '';
-            percentage =
-                double.tryParse(location['percentage'].toString()) ?? 0.0;
-            chapterTitle = location['chapterTitle'] ?? '';
-            chapterHref = location['chapterHref'] ?? '';
-            chapterCurrentPage = location['chapterCurrentPage'] ?? 0;
-            chapterTotalPages = location['chapterTotalPages'] ?? 0;
-            bookmarkExists = location['bookmark']['exists'] ?? false;
-            bookmarkCfi = location['bookmark']['cfi'] ?? '';
-            writingMode =
-                WritingModeEnum.fromCode(location['writingMode'] ?? '');
-          });
-          ref.read(currentReadingProvider.notifier).update(
-                cfi: cfi,
-                percentage: percentage,
-                chapterTitle: chapterTitle,
-                chapterHref: chapterHref,
-                chapterCurrentPage: chapterCurrentPage,
-                chapterTotalPages: chapterTotalPages,
-              );
-          widget.updateParent();
-          saveReadingProgress();
-          readingPageKey.currentState?.resetAwakeTimer();
+      handlerName: 'onRelocated',
+      callback: (args) {
+        Map<String, dynamic> location = args[0];
+        if (cfi == location['cfi']) return;
+        // if (chapterHref != location['chapterHref']) {
+        //   refreshToc();
+        // }
+        setState(() {
+          cfi = location['cfi'] ?? '';
+          percentage =
+              double.tryParse(location['percentage'].toString()) ?? 0.0;
+          chapterTitle = location['chapterTitle'] ?? '';
+          chapterHref = location['chapterHref'] ?? '';
+          chapterCurrentPage = location['chapterCurrentPage'] ?? 0;
+          chapterTotalPages = location['chapterTotalPages'] ?? 0;
+          bookmarkExists = location['bookmark']['exists'] ?? false;
+          bookmarkCfi = location['bookmark']['cfi'] ?? '';
+          writingMode = WritingModeEnum.fromCode(location['writingMode'] ?? '');
         });
+        ref
+            .read(currentReadingProvider.notifier)
+            .update(
+              cfi: cfi,
+              percentage: percentage,
+              chapterTitle: chapterTitle,
+              chapterHref: chapterHref,
+              chapterCurrentPage: chapterCurrentPage,
+              chapterTotalPages: chapterTotalPages,
+            );
+        widget.updateParent();
+        saveReadingProgress();
+        readingPageKey.currentState?.resetAwakeTimer();
+      },
+    );
     controller.addJavaScriptHandler(
         handlerName: 'onClick',
         callback: (args) {
@@ -744,59 +767,62 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
           );
         });
     controller.addJavaScriptHandler(
-        handlerName: 'onSelectionCleared',
-        callback: (args) {
-          if (_selectionClearLocked) {
-            _selectionClearPending = true;
+      handlerName: 'onSelectionCleared',
+      callback: (args) {
+        if (_selectionClearLocked) {
+          _selectionClearPending = true;
+          return;
+        }
+        _lastSelectionContextText = null;
+        removeOverlay();
+        restoreReaderFocus();
+      },
+    );
+    controller.addJavaScriptHandler(
+      handlerName: 'onAnnotationClick',
+      callback: (args) {
+        Map<String, dynamic> annotation = args[0];
+
+        if (annotation['annotation'] == null) {
+          // Check if TTS is active and the click is on the currently read text
+          final currentTtsState = TtsHandler().ttsStateNotifier.value;
+          if (currentTtsState == TtsStateEnum.playing ||
+              currentTtsState == TtsStateEnum.paused) {
+            if (currentTtsState == TtsStateEnum.playing) {
+              audioHandler.pause();
+            } else {
+              audioHandler.play();
+            }
             return;
           }
-          _lastSelectionContextText = null;
-          removeOverlay();
-          restoreReaderFocus();
-        });
-    controller.addJavaScriptHandler(
-        handlerName: 'onAnnotationClick',
-        callback: (args) {
-          Map<String, dynamic> annotation = args[0];
+        }
 
-          if (annotation['annotation'] == null) {
-            // Check if TTS is active and the click is on the currently read text
-            final currentTtsState = TtsHandler().ttsStateNotifier.value;
-            if (currentTtsState == TtsStateEnum.playing ||
-                currentTtsState == TtsStateEnum.paused) {
-              if (currentTtsState == TtsStateEnum.playing) {
-                audioHandler.pause();
-              } else {
-                audioHandler.play();
-              }
-              return;
-            }
-          }
-
-          int id = annotation['annotation']['id'];
-          String cfi = annotation['annotation']['value'];
-          String note = annotation['annotation']['note'];
-          final rawContextText = annotation['contextText']?.toString();
-          _lastSelectionContextText =
-              (rawContextText?.trim().isEmpty ?? true) ? null : rawContextText;
-          double left = (annotation['pos']['left'] as num).toDouble();
-          double top = (annotation['pos']['top'] as num).toDouble();
-          double right = (annotation['pos']['right'] as num).toDouble();
-          double bottom = (annotation['pos']['bottom'] as num).toDouble();
-          showContextMenu(
-            context,
-            left,
-            top,
-            right,
-            bottom,
-            note,
-            cfi,
-            id,
-            false,
-            writingMode.isVertical ? Axis.vertical : Axis.horizontal,
-            contextText: _lastSelectionContextText,
-          );
-        });
+        int id = annotation['annotation']['id'];
+        String cfi = annotation['annotation']['value'];
+        String note = annotation['annotation']['note'];
+        final rawContextText = annotation['contextText']?.toString();
+        _lastSelectionContextText = (rawContextText?.trim().isEmpty ?? true)
+            ? null
+            : rawContextText;
+        double left = (annotation['pos']['left'] as num).toDouble();
+        double top = (annotation['pos']['top'] as num).toDouble();
+        double right = (annotation['pos']['right'] as num).toDouble();
+        double bottom = (annotation['pos']['bottom'] as num).toDouble();
+        showContextMenu(
+          context,
+          left,
+          top,
+          right,
+          bottom,
+          note,
+          cfi,
+          id,
+          false,
+          writingMode.isVertical ? Axis.vertical : Axis.horizontal,
+          contextText: _lastSelectionContextText,
+        );
+      },
+    );
     controller.addJavaScriptHandler(
       handlerName: 'onSearch',
       callback: (args) {
@@ -909,6 +935,46 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
         }
       },
     );
+    controller.addJavaScriptHandler(
+      handlerName: 'translateParagraph',
+      callback: (args) async {
+        if (args.isEmpty || args[0] is! String) return [];
+        final text = args[0] as String;
+        final service = Prefs().fullTextTranslateService;
+        final from = Prefs().fullTextTranslateFrom;
+        final documentLanguage = args.length > 1 && args[1] is String
+            ? args[1] as String
+            : '';
+        final sourceLanguage = from == LangListEnum.auto
+            ? documentLanguage.toLowerCase()
+            : from.code.toLowerCase();
+        final targets = Prefs().fullTextTranslateTargets.where((language) {
+          final code = language.code.toLowerCase();
+          return code != sourceLanguage &&
+              !sourceLanguage.startsWith('$code-') &&
+              code.split('-').first != sourceLanguage;
+        });
+        final translated = await Future.wait(
+          targets.map((target) async {
+            try {
+              final result = await service.provider.translateTextOnly(
+                text,
+                from,
+                target,
+                isFullText: true,
+              );
+              return {'language': target.code, 'text': result};
+            } catch (error) {
+              AnxLog.warning(
+                'Paragraph translation to ${target.code} failed: $error',
+              );
+              return null;
+            }
+          }),
+        );
+        return translated.nonNulls.toList();
+      },
+    );
   }
 
   Future<void> onWebViewCreated(EpubWebViewController controller) async {
@@ -918,11 +984,6 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
     webViewController = controller;
     setHandler(controller);
     _registerChapterContentBridge();
-
-    // Initialize translation mode based on book-specific settings
-    Future.delayed(const Duration(milliseconds: 300), () {
-      setTranslationMode(Prefs().getBookTranslationMode(widget.book.id));
-    });
   }
 
   void removeOverlay() {
@@ -1137,28 +1198,33 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
       final timeWidget = MinuteClock(textStyle: textStyle);
 
       final batteryWidget = FutureBuilder(
-          future: Battery().batteryLevel,
-          builder: (context, snapshot) {
-            if (snapshot.hasData) {
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                        0, (textStyle.fontSize ?? 10) * 0.08, 2, 0),
-                    child: Text('${snapshot.data}', style: batteryTextStyle),
+        future: Battery().batteryLevel,
+        builder: (context, snapshot) {
+          if (snapshot.hasData) {
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    0,
+                    (textStyle.fontSize ?? 10) * 0.08,
+                    2,
+                    0,
                   ),
-                  Icon(
-                    HeroIcons.battery_0,
-                    size: batteryIconSize,
-                    color: iconColor,
-                  ),
-                ],
-              );
-            } else {
-              return const SizedBox();
-            }
-          });
+                  child: Text('${snapshot.data}', style: batteryTextStyle),
+                ),
+                Icon(
+                  HeroIcons.battery_0,
+                  size: batteryIconSize,
+                  color: iconColor,
+                ),
+              ],
+            );
+          } else {
+            return const SizedBox();
+          }
+        },
+      );
 
       Widget batteryAndTimeWidget() => Row(
             mainAxisSize: MainAxisSize.min,

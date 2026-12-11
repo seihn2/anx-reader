@@ -124,6 +124,9 @@ void main() {
       throwsA(isA<DatabaseException>()),
     );
     expect((await catalog.list()).single.catalogId, 'en-en');
+    final entry = (await catalog.lookup('run')).single;
+    expect(entry.language, 'en');
+    expect(entry.source, 'catalog-test');
     await catalog.remove(first.id);
     final next = await catalog.importFiles(paths, catalogId: 'en-en');
     expect(next.catalogId, 'en-en');

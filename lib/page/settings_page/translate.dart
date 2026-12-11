@@ -219,6 +219,7 @@ class FullTextTranslationConfig extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
     return Column(
       children: [
         Column(
@@ -262,23 +263,101 @@ class FullTextTranslationConfig extends StatelessWidget {
             const Icon(Icons.arrow_forward_ios),
             Expanded(
               child: TextButton(
-                onPressed: () {
-                  showModalBottomSheet(
+                onPressed: () async {
+                  final selected = {...Prefs().fullTextTranslateTargets};
+                  final targets = await showDialog<List<LangListEnum>>(
                     context: context,
-                    builder: (context) => const TranslateLangPicker(
-                        isFrom: false, isWebView: true),
-                  ).then((value) {
-                    setState();
-                  });
+                    builder: (context) => StatefulBuilder(
+                      builder: (context, refresh) => AlertDialog(
+                        title: Text(l10n.fullTextTargetLanguages),
+                        content: SizedBox(
+                          width: 360,
+                          height: MediaQuery.sizeOf(context).height * 0.46,
+                          child: ListView(
+                            shrinkWrap: true,
+                            children: [
+                              for (final language in LangListEnum.values.skip(
+                                1,
+                              ))
+                                CheckboxListTile(
+                                  title: Text(language.nativeName),
+                                  value: selected.contains(language),
+                                  onChanged: (value) => refresh(() {
+                                    if (value == true) {
+                                      selected.add(language);
+                                    } else {
+                                      selected.remove(language);
+                                    }
+                                  }),
+                                ),
+                            ],
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: Text(l10n.commonCancel),
+                          ),
+                          FilledButton(
+                            onPressed: selected.isEmpty
+                                ? null
+                                : () =>
+                                      Navigator.pop(context, selected.toList()),
+                            child: Text(l10n.commonSave),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                  if (targets == null || !context.mounted) return;
+                  Prefs().fullTextTranslateTargets = targets;
+                  setState();
                 },
                 child: Text(
-                  Prefs().fullTextTranslateTo.getNative(context),
+                  Prefs().fullTextTranslateTargets
+                      .map((lang) => lang.nativeName)
+                      .join(' · '),
                   textAlign: TextAlign.center,
                 ),
               ),
             ),
           ],
         ),
+        if (Prefs().fullTextTranslateService == TranslateService.ai)
+          TextButton.icon(
+            icon: const Icon(Icons.edit_outlined),
+            label: Text(l10n.fullTextTranslationNotes),
+            onPressed: () async {
+              var notes = Prefs().fullTextTranslationNotes;
+              final saved = await showDialog<String>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text(l10n.fullTextTranslationNotes),
+                  content: TextFormField(
+                    initialValue: notes,
+                    maxLength: 1500,
+                    maxLines: 6,
+                    decoration: InputDecoration(
+                      hintText: l10n.fullTextTranslationNotesHint,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onChanged: (value) => notes = value,
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(l10n.commonCancel),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(context, notes),
+                      child: Text(l10n.commonSave),
+                    ),
+                  ],
+                ),
+              );
+              if (saved != null) Prefs().fullTextTranslationNotes = saved;
+            },
+          ),
       ],
     );
   }

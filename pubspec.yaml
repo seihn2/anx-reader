@@ -188,6 +188,8 @@ flutter:
     - assets/foliate-js/dist/
     - assets/foliate-js/src/
     - assets/foliate-js/src/vendor/
+    - assets/foliate-js/src/vendor/kuromoji/
+    - assets/foliate-js/src/vendor/kuromoji/dict/
     - assets/foliate-js/src/vendor/pdfjs/
     - assets/foliate-js/src/vendor/prism/
     - assets/foliate-js/src/vendor/prism/components/

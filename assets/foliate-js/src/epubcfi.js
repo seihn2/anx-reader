@@ -188,6 +188,17 @@ export const compare = (a, b) => {
 const isTextNode = ({ nodeType }) => nodeType === 3 || nodeType === 4
 const isElementNode = ({ nodeType }) => nodeType === 1
 
+// Reading aid elements are presentation only. Flatten generated ruby back into
+// its original character data when reading or writing a locator.
+const contentFilter = filter => node => {
+    if (node.hasAttribute?.('data-ls-furigana')) return NodeFilter.FILTER_SKIP
+    if (node.hasAttribute?.('data-translation-mark')
+        || (node.localName === 'rt' && node.parentElement?.hasAttribute('data-ls-furigana'))) {
+        return NodeFilter.FILTER_REJECT
+    }
+    return filter?.(node) ?? NodeFilter.FILTER_ACCEPT
+}
+
 const getChildNodes = (node, filter) => {
     const nodes = Array.from(node.childNodes)
         // "content other than element and character data is ignored"
@@ -258,7 +269,9 @@ const partsToNode = (node, parts, filter) => {
 }
 
 const nodeToParts = (node, offset, filter) => {
-    const { parentNode, id } = node
+    const { id } = node
+    let parentNode = node.parentNode
+    while (filter(parentNode) === NodeFilter.FILTER_SKIP) parentNode = parentNode.parentNode
     const indexed = indexChildNodes(parentNode, filter)
     const index = indexed.findIndex(x =>
         Array.isArray(x) ? x.some(x => x === node) : x === node)
@@ -282,6 +295,7 @@ const nodeToParts = (node, offset, filter) => {
 }
 
 export const fromRange = (range, filter) => {
+    filter = contentFilter(filter)
     const { startContainer, startOffset, endContainer, endOffset } = range
     const start = nodeToParts(startContainer, startOffset, filter)
     if (range.collapsed) return toString([start])
@@ -290,6 +304,7 @@ export const fromRange = (range, filter) => {
 }
 
 export const toRange = (doc, parts, filter) => {
+    filter = contentFilter(filter)
     const startParts = collapse(parts)
     const endParts = collapse(parts, true)
 

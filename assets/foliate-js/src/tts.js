@@ -23,6 +23,7 @@ const isLocalLink = href => {
 const shouldSkipTextNode = node => {
     const parent = node.parentElement
     if (!parent) return false
+    if (parent.closest('rt, rp')) return true
     const anchor = parent.closest('a')
     if (!anchor) return false
     return isLocalLink(anchor.getAttribute('href'))

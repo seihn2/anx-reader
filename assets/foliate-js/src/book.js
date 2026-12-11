@@ -5,6 +5,7 @@ import './view.js'
 import { FootnoteHandler } from './footnotes.js'
 import { Overlayer } from './overlayer.js'
 import { collapse, compare, fromRange, toRange } from './epubcfi.js'
+import { textWithoutReadings } from './furigana.js'
 const { configure, ZipReader, BlobReader, TextWriter, BlobWriter } =
   await import('./vendor/zip.js')
 const { EPUB } = await import('./epub.js')
@@ -275,9 +276,11 @@ const handleSelection = (view, doc, index) => {
 
   const position = getPosition(range);
   const cfi = view.getCFI(index, range);
-  const lang = 'en-US'
+  const element = range.startContainer.parentElement;
+  const lang = element?.closest('[lang]')?.getAttribute('lang')
+    || view.language?.canonical || 'en-US';
 
-  let text = range.toString();
+  let text = textWithoutReadings(range.cloneContents(), false);
   if (!text) {
     text = selection.toString();
   }

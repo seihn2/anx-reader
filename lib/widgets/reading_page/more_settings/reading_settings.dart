@@ -303,7 +303,7 @@ class _ReadingMoreSettingsState extends State<ReadingMoreSettings> {
                         icon: const Icon(Icons.g_translate),
                       ),
                       SegmentButtonItem(
-                        label: L10n.of(context).bilingual,
+                        label: L10n.of(context).fullTextParallel,
                         value: TranslationModeEnum.bilingual,
                         icon: const Icon(Icons.compare),
                       ),
@@ -311,8 +311,9 @@ class _ReadingMoreSettingsState extends State<ReadingMoreSettings> {
                     selected: {
                       epubPlayerKey.currentState != null
                           ? Prefs().getBookTranslationMode(
-                              epubPlayerKey.currentState!.widget.book.id)
-                          : TranslationModeEnum.off
+                              epubPlayerKey.currentState!.widget.book.id,
+                            )
+                          : TranslationModeEnum.off,
                     },
                     onSelectionChanged: (value) {
                       setState(() {
@@ -329,6 +330,23 @@ class _ReadingMoreSettingsState extends State<ReadingMoreSettings> {
                 ),
               ],
             ),
+            if (isReading && epubPlayerKey.currentState != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(L10n.of(context).japaneseFurigana),
+                value: Prefs().bookFurigana(
+                  epubPlayerKey.currentState!.widget.book.id,
+                ),
+                onChanged: (enabled) {
+                  final player = epubPlayerKey.currentState;
+                  if (player == null) return;
+                  setState(
+                    () =>
+                        Prefs().setBookFurigana(player.widget.book.id, enabled),
+                  );
+                  player.setFurigana(enabled);
+                },
+              ),
           ],
         ),
       );
@@ -605,8 +623,8 @@ class _ReadingMoreSettingsState extends State<ReadingMoreSettings> {
                         Prefs().codeHighlightTheme == CodeHighlightThemeEnum.off
                             ? 'off'
                             : Prefs().codeHighlightTheme.isLight
-                                ? 'light'
-                                : 'dark'
+                            ? 'light'
+                            : 'dark',
                       },
                       onSelectionChanged: (value) {
                         setState(() {

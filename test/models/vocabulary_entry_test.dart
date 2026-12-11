@@ -27,5 +27,17 @@ void main() {
     expect(() => VocabularyEntry.parseAiResult('{"entries":[{"term":"x"}]}'),
         throwsFormatException);
   });
-}
 
+  test('keeps identical spellings in different languages', () {
+    final entries = VocabularyEntry.parseAiResult('''
+{"entries":[
+  {"term":"menu","language":"en-US","definition":"菜单"},
+  {"term":"menu","language":"fra","definition":"菜单"},
+  {"term":"Menu","language":"fr-FR","definition":"菜单"},
+  {"term":"猫","language":"jpn","definition":"猫"}
+]}
+''');
+    expect(entries.map((entry) => entry.language), ['en', 'fr', 'ja']);
+    expect(VocabularyEntry.fromMap({'term': 'menu'}).language, 'und');
+  });
+}

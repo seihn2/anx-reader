@@ -115,8 +115,9 @@ VocabularyEntry decodeStarDictEntry(
   String term,
   Uint8List bytes,
   String sequence,
-  String dictionary,
-) {
+  String dictionary, {
+  String language = 'und',
+}) {
   final fields = <String>[];
   var reading = '';
   var start = 0;
@@ -176,6 +177,7 @@ VocabularyEntry decodeStarDictEntry(
     definition: fields.where((line) => line.isNotEmpty).join('\n\n'),
     reading: reading,
     source: dictionary,
+    language: language,
   );
 }
 

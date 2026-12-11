@@ -279,7 +279,7 @@ class StarDictLibrary {
           SELECT dictionary, ordinal FROM synonyms WHERE lookup_key = ?
         )
         SELECT w.dictionary, w.term, w.byte_offset, w.byte_count,
-               d.title, d.sequence
+               d.title, d.sequence, d.catalog_id
         FROM matches m
         JOIN words w ON w.dictionary = m.dictionary AND w.ordinal = m.ordinal
         JOIN dictionaries d ON d.id = w.dictionary
@@ -305,6 +305,9 @@ class StarDictLibrary {
             bytes,
             row['sequence'] as String,
             row['title'] as String,
+            language: VocabularyEntry.languageCode(
+              row['catalog_id'] as String? ?? '',
+            ),
           );
           if (entry.definition.isNotEmpty) results.add(entry);
         } on FormatException {

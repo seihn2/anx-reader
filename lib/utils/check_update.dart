@@ -20,7 +20,7 @@ Future<void> checkUpdate(bool manualCheck) async {
   if (Platform.isAndroid) {
     if (manualCheck) {
       await launchUrl(
-        Uri.parse('https://github.com/seihn2/anx-reader/releases/latest'),
+        Uri.parse('https://github.com/seihn2/anx-reader/releases'),
         mode: LaunchMode.externalApplication,
       );
     }

@@ -112,6 +112,16 @@ class Server {
         },
       );
     } else if (uriPath.startsWith('/foliate-js/')) {
+      if (uriPath.startsWith('/foliate-js/src/vendor/kuromoji/dict/') &&
+          uriPath.endsWith('.gz')) {
+        final data = await rootBundle.load(
+          'assets/foliate-js/${uriPath.substring(12)}',
+        );
+        return shelf.Response.ok(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+          headers: {'Content-Type': 'application/octet-stream'},
+        );
+      }
       if (uriPath.endsWith('.epub')) {
         final file =
             await rootBundle.load('assets/foliate-js/${uriPath.substring(12)}');

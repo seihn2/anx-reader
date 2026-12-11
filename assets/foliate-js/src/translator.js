@@ -1,3 +1,5 @@
+import { Furigana, textWithoutReadings } from './furigana.js'
+
 // Translation modes
 export const TranslationMode = {
   OFF: 'off',
@@ -12,22 +14,18 @@ if (typeof window !== 'undefined') {
 }
 
 // Translation function that calls Flutter's translation service
-const translate = async (text) => {
-  try {
-    // Call Flutter's translation handler
-      const result = await window.flutter_inappwebview.callHandler('translateText', text)
-      return result || `Translation failed: ${text}`
-  } catch (error) {
-    console.error('Translation failed:', error)
-    return `Translation error: ${text}`
-  }
-}
+const translate = (text, sourceLanguage) =>
+  window.flutter_inappwebview.callHandler('translateParagraph', text, sourceLanguage)
 
 export class Translator {
   #translationMode = TranslationMode.OFF
   observedElements = new Set()
   #translatedElements = new WeakMap()
   #observer = null
+  #settings = null
+  #revision = 0
+  #pending = new WeakSet()
+  #furigana = new Furigana()
   
   constructor() {
     this.#initializeObserver()
@@ -53,7 +51,7 @@ export class Translator {
     )
   }
 
-  async setTranslationMode(mode) {
+  async setTranslationMode(mode, settings = this.#settings) {
     if (!Object.values(TranslationMode).includes(mode)) {
       console.warn(`Invalid translation mode: ${mode}`)
       return
@@ -61,14 +59,19 @@ export class Translator {
     
     const oldMode = this.#translationMode
     this.#translationMode = mode
+    const settingsChanged = settings !== this.#settings
+    if (settingsChanged) {
+      this.#settings = settings
+      this.#resetTranslatedElements()
+    }
     
-    if (oldMode !== mode) {
+    if (oldMode !== mode || settingsChanged) {
       // console.log(`Translation mode changed from ${oldMode} to ${mode}`)
       
       if (mode === TranslationMode.OFF) {
         // Turn off translation
         this.#updateTranslationDisplay()
-      } else if (oldMode === TranslationMode.OFF) {
+      } else if (oldMode === TranslationMode.OFF || settingsChanged) {
         // Turn on translation - force translate visible elements and wait for completion
         await this.#forceTranslateVisibleElements()
       } else {
@@ -91,12 +94,17 @@ export class Translator {
     return this.#translationMode
   }
 
+  setFurigana(enabled) {
+    this.#furigana.setEnabled(enabled)
+  }
+
   observeDocument(doc) {
     // console.log('Observing document for translation, doc:', doc)
     if (!doc) {
       console.warn('No document provided to observeDocument')
       return
     }
+    this.#furigana.observeDocument(doc)
         
     const textElements = this.#walkTextNodes(doc.body || doc.documentElement)
     // console.log(`Found ${textElements.length} text elements to observe`)
@@ -112,8 +120,7 @@ export class Translator {
     // console.log(`Total observed elements: ${this.observedElements.size}`)
   }
 
-  clearTranslations() {
-    // Remove all translation elements and restore original content
+  #resetTranslatedElements() {
     this.observedElements.forEach(element => {
       const translationElements = element.querySelectorAll('.translated-text')
       translationElements.forEach(trans => trans.remove())
@@ -121,11 +128,17 @@ export class Translator {
       // Restore original text if hidden
       this.#restoreOriginalText(element)
     })
+    this.#translatedElements = new WeakMap()
+    this.#pending = new WeakSet()
+    this.#revision++
+  }
+
+  clearTranslations() {
+    this.#resetTranslatedElements()
     
     // Clear observer
     this.#observer.disconnect()
     this.observedElements.clear()
-    this.#translatedElements = new WeakMap()
     
     // Reinitialize observer
     this.#initializeObserver()
@@ -174,27 +187,37 @@ export class Translator {
 
   async #translateElement(element) {
     if (this.#translationMode === TranslationMode.OFF) return
-    if (this.#translatedElements.has(element)) return
+    if (this.#translatedElements.has(element) || this.#pending.has(element)) return
     
-    const text = element.innerText?.trim()
+    const text = textWithoutReadings(element).trim()
     if (!text) return
     
+    const pending = this.#pending
+    const revision = this.#revision
+    pending.add(element)
     try {
-      const translatedText = await translate(text)
+      const sourceLanguage = element.closest('[lang], [xml\\:lang]')
+      const language = sourceLanguage?.getAttribute('lang')
+        || sourceLanguage?.getAttribute('xml:lang') || ''
+      const translations = await translate(text, language)
+      if (revision !== this.#revision || !element.isConnected) return
+      if (!Array.isArray(translations) || translations.length === 0) return
       
       // Mark as translated to prevent re-processing
       this.#translatedElements.set(element, {
         originalText: text,
-        translatedText: translatedText
+        translations
       })
       
-      this.#applyTranslation(element, translatedText)
+      this.#applyTranslation(element, translations)
     } catch (error) {
       console.warn('Translation failed:', error)
+    } finally {
+      pending.delete(element)
     }
   }
 
-  #applyTranslation(element, translatedText) {
+  #applyTranslation(element, translations) {
     // Remove existing translation if any
     const existingTranslation = element.querySelector('.translated-text')
     if (existingTranslation) {
@@ -210,12 +233,22 @@ export class Translator {
     // wrapper.style.color = '#666'
     // wrapper.style.fontStyle = 'italic'
     wrapper.style.marginTop = '0.2em'
-    wrapper.textContent = translatedText
+    for (const { language, text } of translations) {
+      if (typeof text !== 'string' || !text.trim()) continue
+      const line = element.ownerDocument.createElement('span')
+      line.lang = language
+      line.style.display = 'block'
+      line.style.marginBlockStart = '0.25em'
+      line.textContent = text
+      wrapper.append(line)
+    }
+    if (!wrapper.childElementCount) return
     
     // Apply based on current mode
     this.#updateElementDisplay(element, wrapper)
     
     element.appendChild(wrapper)
+    this.#furigana.annotateTranslations(wrapper)
   }
 
   #updateElementDisplay(element, translationWrapper) {
@@ -354,6 +387,7 @@ export class Translator {
 
   destroy() {
     this.clearTranslations()
+    this.#furigana.destroy()
     this.#observer = null
   }
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/dao/vocabulary.dart';
+import 'package:anx_reader/enums/lang_list.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/vocabulary_entry.dart';
 import 'package:anx_reader/service/ai/index.dart';
@@ -20,6 +21,44 @@ class VocabularyPage extends StatefulWidget {
 
 class _VocabularyPageState extends State<VocabularyPage> {
   late Future<List<VocabularyEntry>> _entries = vocabularyDao.list();
+  String? _language;
+
+  Future<void> _editLanguage(VocabularyEntry entry) async {
+    final l10n = L10n.of(context);
+    final languages = {
+      'und',
+      entry.language,
+      for (final language in LangListEnum.values)
+        if (language != LangListEnum.auto)
+          VocabularyEntry.languageCode(language.code),
+    }.toList()..sort();
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l10n.vocabularyChangeLanguage),
+        children: [
+          for (final code in languages)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, code),
+              child: Text(_vocabularyLanguageLabel(code, l10n)),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || updated == null || updated == entry.language) return;
+    try {
+      await vocabularyDao.updateLanguage(entry, updated);
+      if (!mounted) return;
+      setState(() {
+        _language = updated;
+        _entries = vocabularyDao.list();
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.dictionarySaveFailed)));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,18 +84,78 @@ class _VocabularyPageState extends State<VocabularyPage> {
           if (entries.isEmpty) {
             return Center(child: Text(l10n.vocabularyBookEmpty));
           }
-          return ListView.builder(
-            itemCount: entries.length,
-            itemBuilder: (context, index) => ListTile(
-              title: Text(entries[index].term),
-              subtitle: _VocabularyDetails(entries[index]),
-            ),
+          final languages =
+              entries.map((entry) => entry.language).toSet().toList()..sort(
+                (a, b) => _vocabularyLanguageLabel(
+                  a,
+                  l10n,
+                ).compareTo(_vocabularyLanguageLabel(b, l10n)),
+              );
+          final visible = _language == null || !languages.contains(_language)
+              ? entries
+              : entries.where((entry) => entry.language == _language).toList();
+          return Column(
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    for (final code in [null, ...languages])
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: ChoiceChip(
+                          selected: code == _language,
+                          onSelected: (_) => setState(() => _language = code),
+                          label: Text(
+                            code == null
+                                ? l10n.vocabularyAllLanguages
+                                : _vocabularyLanguageLabel(code, l10n),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: visible.length,
+                  itemBuilder: (context, index) {
+                    final entry = visible[index];
+                    return ListTile(
+                      title: Text(entry.term),
+                      subtitle: _VocabularyDetails(entry),
+                      trailing: IconButton(
+                        tooltip: l10n.vocabularyChangeLanguage,
+                        onPressed: () => _editLanguage(entry),
+                        icon: const Icon(Icons.language_outlined),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           );
         },
       ),
     );
   }
 }
+
+String _vocabularyLanguageLabel(String language, L10n l10n) =>
+    switch (language) {
+      'und' => l10n.vocabularyUnknownLanguage,
+      'en' => l10n.vocabularyLanguageEnglish,
+      'ja' => l10n.vocabularyLanguageJapanese,
+      'fr' => l10n.vocabularyLanguageFrench,
+      'zh' => l10n.vocabularyLanguageChinese,
+      _ =>
+        LangListEnum.values
+                .where((item) => item.code == language)
+                .firstOrNull
+                ?.nativeName ??
+            language,
+    };
 
 class VocabularyPickerPage extends ConsumerStatefulWidget {
   const VocabularyPickerPage({
@@ -237,6 +336,7 @@ class _VocabularyDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labels = [
+      _vocabularyLanguageLabel(entry.language, L10n.of(context)),
       entry.reading,
       entry.partOfSpeech,
     ].where((value) => value.isNotEmpty).join(' · ');

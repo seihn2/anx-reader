@@ -653,7 +653,46 @@ class Prefs extends ChangeNotifier {
 
   LangListEnum get fullTextTranslateTo {
     return getLang(
-        prefs.getString('fullTextTranslateTo') ?? getCurrentLanguageCode());
+      prefs.getString('fullTextTranslateTo') ?? getCurrentLanguageCode(),
+    );
+  }
+
+  List<LangListEnum> get fullTextTranslateTargets {
+    final stored = prefs.getStringList('fullTextTranslateTargets');
+    if (stored == null || stored.isEmpty) return [fullTextTranslateTo];
+    return stored
+        .map(getLang)
+        .where((lang) => lang != LangListEnum.auto)
+        .toSet()
+        .toList(growable: false);
+  }
+
+  set fullTextTranslateTargets(List<LangListEnum> targets) {
+    prefs.setStringList(
+      'fullTextTranslateTargets',
+      targets
+          .where((lang) => lang != LangListEnum.auto)
+          .map((lang) => lang.code)
+          .toSet()
+          .toList(),
+    );
+    notifyListeners();
+  }
+
+  String get fullTextTranslationNotes =>
+      prefs.getString('fullTextTranslationNotes') ?? '';
+
+  set fullTextTranslationNotes(String notes) {
+    prefs.setString('fullTextTranslationNotes', notes.trim());
+    notifyListeners();
+  }
+
+  bool bookFurigana(int bookId) =>
+      prefs.getBool('bookFurigana_$bookId') ?? false;
+
+  void setBookFurigana(int bookId, bool enabled) {
+    prefs.setBool('bookFurigana_$bookId', enabled);
+    notifyListeners();
   }
 
   set aiRpm(int rpm) {
