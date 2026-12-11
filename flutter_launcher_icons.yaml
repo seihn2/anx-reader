@@ -1,17 +1,19 @@
-flutter_icons:
-  android: "launcher_icon"
+flutter_launcher_icons:
+  android: "ic_launcher"
   ios: true
-  image_path: "assets/icon/Anx-logo.png"
+  image_path: "assets/icon/lingoshelf.png"
+  adaptive_icon_background: "#40167A"
+  adaptive_icon_foreground: "assets/icon/lingoshelf-foreground.png"
   min_sdk_android: 21 # android min sdk min:16, default 21
   web:
     generate: true
-    image_path: "assets/icon/Anx-logo.png"
-    background_color: "#hexcode"
-    theme_color: "#hexcode"
+    image_path: "assets/icon/lingoshelf.png"
+    background_color: "#40167A"
+    theme_color: "#40167A"
   windows:
     generate: true
-    image_path: "assets/icon/Anx-logo.png"
-    icon_size: 48 # min:48, max:256, default: 48
+    image_path: "assets/icon/lingoshelf.png"
+    icon_size: 256
   macos:
     generate: true
-    image_path: "assets/icon/Anx-logo.png
+    image_path: "assets/icon/lingoshelf.png"

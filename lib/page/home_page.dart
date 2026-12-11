@@ -235,11 +235,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                           onTap: () => openAboutDialog(),
                           child: Padding(
                             padding: const EdgeInsets.only(right: 2.0),
-                            child: Image.asset(
-                              width: 32,
-                              height: 32,
-                              'assets/icon/Anx-logo-tined.png',
-                              color: Theme.of(context).colorScheme.secondary,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.asset(
+                                'assets/icon/lingoshelf.png',
+                                width: 32,
+                                height: 32,
+                              ),
                             ),
                           ),
                         ),

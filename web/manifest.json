@@ -3,9 +3,9 @@
     "short_name": "LingoShelf",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#hexcode",
-    "theme_color": "#hexcode",
-    "description": "A new Flutter project.",
+    "background_color": "#40167A",
+    "theme_color": "#40167A",
+    "description": "LingoShelf ebook reader",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
