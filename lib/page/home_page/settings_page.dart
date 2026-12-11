@@ -41,7 +41,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     child: Container(
                       constraints: const BoxConstraints(maxWidth: 500),
                       child: Text(
-                        'Anx',
+                        L10n.of(context).appName,
                         style: TextStyle(
                           fontSize: 130,
                           fontWeight: FontWeight.bold,

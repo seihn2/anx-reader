@@ -93,7 +93,7 @@ platform :mac do
       skip_screenshots: true,
       skip_metadata: true,
       precheck_include_in_app_purchases: false,
-      pkg: "./Anx Reader.pkg"
+      pkg: "./LingoShelf.pkg"
     )
   end
   
@@ -110,3 +110,4 @@ platform :mac do
     )
   end
 end
+

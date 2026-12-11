@@ -639,14 +639,16 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
       updatedAt: DateTime.now(),
     );
 
+    final String savedProviderId;
     if (providerId == null) {
-      notifier.addProvider(provider);
+      savedProviderId = notifier.addProvider(provider).id;
     } else {
       notifier.updateProvider(provider);
+      savedProviderId = providerId;
     }
 
     setState(() {
-      _providerId = provider.id;
+      _providerId = savedProviderId;
       _isModified = false;
     });
   }

@@ -536,6 +536,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
                                 ExcerptMenu(
                                   annoCfi: widget.annoCfi,
                                   annoContent: widget.annoContent,
+                                  contextText: widget.contextText,
                                   id: widget.annoId,
                                   onClose: widget.onClose,
                                   footnote: widget.footnote,

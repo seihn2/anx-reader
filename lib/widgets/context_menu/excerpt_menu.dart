@@ -23,6 +23,7 @@ import 'package:url_launcher/url_launcher.dart';
 class ExcerptMenu extends StatefulWidget {
   final String annoCfi;
   final String annoContent;
+  final String? contextText;
   final int? id;
   final Function() onClose;
   final bool footnote;
@@ -39,6 +40,7 @@ class ExcerptMenu extends StatefulWidget {
     super.key,
     required this.annoCfi,
     required this.annoContent,
+    this.contextText,
     this.id,
     required this.onClose,
     required this.footnote,
@@ -248,6 +250,7 @@ class ExcerptMenuState extends State<ExcerptMenu> {
     final navigator = Navigator.of(context);
     final l10n = L10n.of(context);
     final passage = widget.annoContent;
+    final contextText = widget.contextText;
     final source = epubPlayerKey.currentState?.book.title ?? '';
     final prompts = Prefs().userPrompts.where((prompt) => prompt.enabled).toList()
       ..sort((a, b) => a.order.compareTo(b.order));
@@ -257,6 +260,7 @@ class ExcerptMenuState extends State<ExcerptMenu> {
         builder: (_) => VocabularyPickerPage(
           title: title,
           passage: passage,
+          contextText: contextText,
           source: source,
           skill: skill,
         ),

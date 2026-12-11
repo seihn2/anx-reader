@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/enums/ai_reasoning_effort.dart';
 import 'package:anx_reader/models/ai_provider.dart';
+import 'package:anx_reader/providers/ai_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -268,5 +270,22 @@ void main() {
           .toList();
       expect(restored, [provider, provider]);
     });
+
+    test('returns the ID actually saved for a new Responses provider', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(aiProvidersProvider.notifier);
+      final provider = _fullProvider().copyWith(
+        protocol: AiProtocol.openaiResponses,
+        isBuiltin: false,
+      );
+      final saved = notifier.addProvider(provider);
+
+      expect(notifier.getProviderById(saved.id), saved);
+      final persisted = Prefs().getAiProviders().last as Map<String, dynamic>;
+      expect(persisted['id'], saved.id);
+      expect(persisted['protocol'], 'openai_responses');
+    });
   });
 }
+

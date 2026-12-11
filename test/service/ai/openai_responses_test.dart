@@ -1,9 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:anx_reader/models/ai_provider.dart';
 import 'package:anx_reader/service/ai/langchain_ai_config.dart';
-import 'package:anx_reader/service/ai/langchain_registry.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:langchain_core/chat_models.dart';
 import 'package:langchain_core/prompts.dart';
@@ -84,9 +82,7 @@ void main() {
       url: 'http://127.0.0.1:${server.port}/proxy/openai/v1/responses/',
       useResponses: true,
     );
-    final model = const LangchainAiRegistry(null)
-        .resolveByProtocol(AiProtocol.openaiResponses, config)
-        .model;
+    final model = config.openAIResponsesModel();
     addTearDown(model.close);
     final answer = await model
         .stream(PromptValue.chat([ChatMessage.humanText('explain the passage')]))

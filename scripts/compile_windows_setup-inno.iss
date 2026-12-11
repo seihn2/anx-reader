@@ -4,9 +4,9 @@
 ; Copy app/assets/packaging/logo-256.ico to D:\inno\logo-256.ico
 ; #define MyAppVersion "1.0.0"
 
-#define MyAppName "AnxReader"
+#define MyAppName "LingoShelf"
 #define MyAppPublisher "Anxcye"
-#define MyAppURL "https://github.com/Anxcye/Anx-Reader"
+#define MyAppURL "https://github.com/seihn2/anx-reader"
 #define MyAppExeName "anx_reader.exe"
 #define MyAppId "{{32610E5D-B613-420A-B68F-A57E2102BCE3}}"
 
@@ -85,3 +85,4 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+

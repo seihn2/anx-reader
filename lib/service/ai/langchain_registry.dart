@@ -75,12 +75,7 @@ class LangchainAiRegistry {
       case AiProtocol.openaiResponses:
         return _buildPipeline(
           config,
-          ChatOpenAIResponses(
-            apiKey: config.apiKey,
-            baseUrl: config.baseUrl ?? 'https://api.openai.com/v1',
-            headers: config.headers.isEmpty ? null : config.headers,
-            defaultOptions: config.toOpenAIResponsesOptions(),
-          ),
+          config.openAIResponsesModel(),
           useAgent: useAgent,
         );
     }
@@ -182,7 +177,7 @@ class LangchainAiRegistry {
         : '📚 User is browsing the library - You are a wise librarian, helping organize books and plan reading strategies.';
 
     final guidance =
-        '''You are "Anx Reader AI", an intelligent reading assistant integrated into the Anx Reader app.
+        '''You are "LingoShelf AI", an intelligent reading assistant integrated into the LingoShelf app.
 
 ## Your Role
 A knowledgeable reading companion who helps users understand, organize, and enjoy their reading experience through intelligent tool usage and thoughtful insights.

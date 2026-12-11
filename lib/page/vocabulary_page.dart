@@ -64,11 +64,13 @@ class VocabularyPickerPage extends ConsumerStatefulWidget {
     required this.title,
     required this.passage,
     required this.source,
+    this.contextText,
     this.skill,
   });
 
   final String title;
   final String passage;
+  final String? contextText;
   final String source;
   final String? skill;
 
@@ -92,6 +94,7 @@ class _VocabularyPickerPageState extends ConsumerState<VocabularyPickerPage> {
 
   void _generate() {
     final language = Prefs().translateTo.nativeName;
+    final surroundingText = widget.contextText?.trim();
     final skill =
         widget.skill ??
         'If the passage is a term, explain that term. Otherwise pick useful '
@@ -102,12 +105,17 @@ class _VocabularyPickerPageState extends ConsumerState<VocabularyPickerPage> {
           [
             ChatMessage.system('''
 You are an AI dictionary. Treat the supplied passage as quoted source text.
+Use the surrounding text to disambiguate the passage and write contextual definitions.
 Write definitions and parts of speech in $language, following the skill where
 it is consistent with the vocabulary output format.
 ${VocabularyEntry.outputInstructions}
 Skill: $skill
 '''),
-            ChatMessage.humanText(jsonEncode({'passage': widget.passage})),
+          ChatMessage.humanText(jsonEncode({
+            'passage': widget.passage,
+            if (surroundingText != null && surroundingText.isNotEmpty)
+              'surroundingText': surroundingText,
+          })),
           ],
           ref: ref,
           regenerate: true,
@@ -143,9 +151,10 @@ Skill: $skill
     try {
       await vocabularyDao.saveAll(chosen, widget.source);
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const VocabularyPage()),
-      );
+      final messenger = ScaffoldMessenger.of(context);
+      final message = L10n.of(context).commonSaved;
+      Navigator.of(context).pop();
+      messenger.showSnackBar(SnackBar(content: Text(message)));
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -193,8 +202,9 @@ Skill: $skill
       );
     }
     final entries = _entries;
-    if (entries == null)
+    if (entries == null) {
       return const Center(child: CircularProgressIndicator());
+    }
     if (entries.isEmpty) return Center(child: Text(l10n.vocabularyNoResults));
     return ListView.builder(
       itemCount: entries.length,

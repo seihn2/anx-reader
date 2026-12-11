@@ -71,7 +71,7 @@ Future<void> main() async {
     builder: () => TtsHandler(),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.anx.reader.tts.channel.audio',
-      androidNotificationChannelName: 'ANX Reader TTS',
+      androidNotificationChannelName: 'LingoShelf TTS',
       androidNotificationOngoing: true,
       androidStopForegroundOnPause: true,
     ),
@@ -208,7 +208,7 @@ class _MyAppState extends ConsumerState<MyApp>
             localeListResolutionCallback: _resolveLocale,
             localizationsDelegates: L10n.localizationsDelegates,
             supportedLocales: L10n.supportedLocales,
-            title: 'Anx Reader',
+            onGenerateTitle: (context) => L10n.of(context).appName,
             themeMode: prefsNotifier.themeMode,
             theme: colorSchema(prefsNotifier, context, Brightness.light),
             darkTheme: colorSchema(prefsNotifier, context, Brightness.dark),
@@ -290,3 +290,4 @@ class _MigrationWrapperState extends State<_MigrationWrapper> {
     return MigrationPage(onMigrationComplete: _onMigrationComplete);
   }
 }
+

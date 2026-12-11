@@ -125,7 +125,7 @@ Future<void> initializeDesktopWindow() async {
   );
   final isMaximized = Prefs().windowInfo.isMaximized;
 
-  WindowManager.instance.setTitle('Anx Reader');
+  WindowManager.instance.setTitle('LingoShelf');
 
   if (isMaximized) {
     await WindowManager.instance.maximize();
@@ -143,3 +143,4 @@ Future<void> initializeDesktopWindow() async {
   await WindowManager.instance.setPreventClose(true);
   await WindowManager.instance.focus();
 }
+

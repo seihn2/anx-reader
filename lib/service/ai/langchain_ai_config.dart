@@ -2,6 +2,8 @@ import 'package:anx_reader/enums/ai_reasoning_effort.dart';
 import 'dart:convert';
 
 import 'package:langchain_anthropic/langchain_anthropic.dart';
+import 'package:langchain_core/chat_models.dart';
+import 'package:langchain_core/prompts.dart';
 import 'package:langchain_google/langchain_google.dart';
 import 'package:langchain_openai/langchain_openai.dart';
 import 'package:anx_reader/service/ai/ai_model_service.dart';
@@ -53,19 +55,24 @@ class LangchainAiConfig {
     );
   }
 
-  ChatOpenAIResponsesOptions toOpenAIResponsesOptions() {
-    return ChatOpenAIResponsesOptions(
-      model: model,
-      store: false,
-      temperature: temperature,
-      topP: topP,
-      maxOutputTokens: maxOutputTokens ?? maxTokens,
-      reasoningEffort: switch (reasoningEffort) {
-        AiReasoningEffort.auto => null,
-        AiReasoningEffort.low => ChatOpenAIResponsesReasoningEffort.low,
-        AiReasoningEffort.medium => ChatOpenAIResponsesReasoningEffort.medium,
-        AiReasoningEffort.high => ChatOpenAIResponsesReasoningEffort.high,
-      },
+  ChatOpenAIResponses openAIResponsesModel() {
+    return _ResponsesDeltaChatModel(
+      apiKey: apiKey,
+      baseUrl: baseUrl ?? 'https://api.openai.com/v1',
+      headers: headers.isEmpty ? null : headers,
+      defaultOptions: ChatOpenAIResponsesOptions(
+        model: model,
+        store: false,
+        temperature: temperature,
+        topP: topP,
+        maxOutputTokens: maxOutputTokens ?? maxTokens,
+        reasoningEffort: switch (reasoningEffort) {
+          AiReasoningEffort.auto => null,
+          AiReasoningEffort.low => ChatOpenAIResponsesReasoningEffort.low,
+          AiReasoningEffort.medium => ChatOpenAIResponsesReasoningEffort.medium,
+          AiReasoningEffort.high => ChatOpenAIResponsesReasoningEffort.high,
+        },
+      ),
     );
   }
 
@@ -165,6 +172,51 @@ class LangchainAiConfig {
       reasoningEffort: reasoningEffort ?? this.reasoningEffort,
       additional: additional ?? this.additional,
     );
+  }
+}
+
+class _ResponsesDeltaChatModel extends ChatOpenAIResponses {
+  _ResponsesDeltaChatModel({
+    required super.apiKey,
+    required super.baseUrl,
+    required super.headers,
+    required super.defaultOptions,
+  });
+
+  @override
+  Stream<ChatResult> stream(
+    PromptValue input, {
+    ChatOpenAIResponsesOptions? options,
+  }) async* {
+    final streamedText = StringBuffer();
+    await for (final chunk in super.stream(input, options: options)) {
+      // The pinned SDK sets created_at on the completed snapshot and emits
+      // that snapshot after the individual deltas.
+      if (chunk.metadata.containsKey('created_at')) {
+        final prefix = streamedText.toString();
+        final fullText = chunk.output.content;
+        yield ChatResult(
+          id: chunk.id,
+          output: AIChatMessage(
+            content: fullText.startsWith(prefix)
+                ? fullText.substring(prefix.length)
+                : '',
+            toolCalls: chunk.output.toolCalls,
+          ),
+          finishReason: chunk.finishReason,
+          metadata: chunk.metadata,
+          usage: chunk.usage,
+          streaming: true,
+        );
+        return;
+      }
+      // Use the complete function calls from the final snapshot so that
+      // arguments are not accumulated twice.
+      if (chunk.output.toolCalls.isNotEmpty) continue;
+      streamedText.write(chunk.output.content);
+      yield chunk;
+    }
+    throw StateError('OpenAI Responses ended before the response completed');
   }
 }
 

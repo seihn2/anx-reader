@@ -47,11 +47,11 @@ jobs:
           ./scripts/macos_nosign.sh
           flutter build macos
           cd build/macos/Build/Products/Release
-          mkdir -p "Anx Reader"
-          cp -r "Anx Reader.app" "Anx Reader/AnxReader.app"
-          ln -s /Applications "Anx Reader/Applications"
-          hdiutil create -volname "Anx Reader" -srcfolder "Anx Reader" -ov -format UDZO Anx-Reader-${{ inputs.version }}.dmg
-          ditto -c -k --keepParent "Anx Reader.app" "Anx-Reader-${{ inputs.version }}.zip"
+          mkdir -p "LingoShelf"
+          cp -r "LingoShelf.app" "LingoShelf/LingoShelf.app"
+          ln -s /Applications "LingoShelf/Applications"
+          hdiutil create -volname "LingoShelf" -srcfolder "LingoShelf" -ov -format UDZO Anx-Reader-${{ inputs.version }}.dmg
+          ditto -c -k --keepParent "LingoShelf.app" "Anx-Reader-${{ inputs.version }}.zip"
 
       - name: Rename builds
         run: |
@@ -69,3 +69,4 @@ jobs:
             build/macos/*.dmg
             build/macos/*.zip
           if-no-files-found: error
+

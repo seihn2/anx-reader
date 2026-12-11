@@ -87,7 +87,7 @@ class WebdavClient extends SyncClientBase {
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       localTestFile = io.File('${tempDir.path}/webdav_test_$timestamp.txt');
 
-      final testContent = 'Anx Reader WebDAV Test\n'
+      final testContent = 'LingoShelf WebDAV Test\n'
           'Test Time: ${DateTime.now()}\n'
           'Platform: ${AnxPlatform.type.name}\n'
           'Timestamp: $timestamp\n';
@@ -288,3 +288,4 @@ class WebdavClient extends SyncClientBase {
     return Uri.encodeComponent(path).replaceAll('%2F', '/');
   }
 }
+

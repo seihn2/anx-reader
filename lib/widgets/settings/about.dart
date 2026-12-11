@@ -113,9 +113,10 @@ Future<void> openAboutDialog() async {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(0, 0, 0, 5),
-                  child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Text(
-                      'Anx',
+                      L10n.of(context).appName,
                       style: TextStyle(
                         fontSize: 50,
                         fontWeight: FontWeight.bold,
@@ -150,7 +151,7 @@ Future<void> openAboutDialog() async {
                   onTap: () {
                     showLicensePage(
                       context: context,
-                      applicationName: 'Anx',
+                      applicationName: L10n.of(context).appName,
                       applicationVersion: version,
                     );
                   },
@@ -220,7 +221,7 @@ Future<void> openAboutDialog() async {
                             IonIcons.logo_github,
                             color: Theme.of(context).colorScheme.secondary,
                           ),
-                          url: 'https://github.com/Anxcye/anx-reader',
+                          url: 'https://github.com/seihn2/anx-reader',
                           mode: LaunchMode.externalApplication),
                       if (EnvVar.showTelegramLink)
                         linkIcon(
@@ -261,3 +262,4 @@ Future<void> openAboutDialog() async {
     },
   );
 }
+
