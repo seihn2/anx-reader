@@ -21,7 +21,9 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 
 class AISettings extends ConsumerStatefulWidget {
-  const AISettings({super.key});
+  const AISettings({super.key, this.onlyUserPrompts = false});
+
+  final bool onlyUserPrompts;
 
   @override
   ConsumerState<AISettings> createState() => _AISettingsState();
@@ -48,6 +50,12 @@ class _AISettingsState extends ConsumerState<AISettings> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    if (widget.onlyUserPrompts) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.contextMenuAiSkills)),
+        body: SingleChildScrollView(child: userPromptsTile()),
+      );
+    }
 
     List<Map<String, dynamic>> prompts = [
       {
@@ -649,6 +657,13 @@ class _AISettingsState extends ConsumerState<AISettings> {
         const SizedBox(height: 12),
 
         // Action buttons
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(L10n.of(context).vocabularyOutputMode),
+          value: prompt.vocabularyOutput,
+          onChanged: (value) =>
+              notifier.updatePrompt(prompt.copyWith(vocabularyOutput: value)),
+        ),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
@@ -698,69 +713,73 @@ class _AISettingsState extends ConsumerState<AISettings> {
 
   void _showAddPromptDialog() {
     final notifier = ref.read(userPromptsProvider.notifier);
-    final nameController = TextEditingController();
-    final contentController = TextEditingController();
+    var name = '';
+    var content = '';
+    var vocabularyOutput = false;
+    final l10n = L10n.of(context);
 
-    SmartDialog.show(
-      builder: (context) => AlertDialog(
-        title: Text(L10n.of(context).settingsAiUserPromptsAdd),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: InputDecoration(
-                  labelText: L10n.of(context).settingsAiUserPromptsName,
-                  border: const OutlineInputBorder(),
+    showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(l10n.settingsAiUserPromptsAdd),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  onChanged: (value) => name = value.trim(),
+                  decoration: InputDecoration(
+                    labelText: l10n.settingsAiUserPromptsName,
+                    border: const OutlineInputBorder(),
+                  ),
+                  maxLength: 50,
                 ),
-                maxLength: 50,
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: contentController,
-                decoration: InputDecoration(
-                  labelText: L10n.of(context).settingsAiUserPromptsContent,
-                  border: const OutlineInputBorder(),
-                  alignLabelWithHint: true,
+                const SizedBox(height: 12),
+                TextField(
+                  onChanged: (value) => content = value.trim(),
+                  decoration: InputDecoration(
+                    labelText: l10n.settingsAiUserPromptsContent,
+                    border: const OutlineInputBorder(),
+                    alignLabelWithHint: true,
+                  ),
+                  maxLines: 8,
+                  minLines: 5,
+                  maxLength: 2000,
                 ),
-                maxLines: 8,
-                minLines: 5,
-                maxLength: 2000,
-              ),
-            ],
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.vocabularyOutputMode),
+                  value: vocabularyOutput,
+                  onChanged: (value) =>
+                      setDialogState(() => vocabularyOutput = value),
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l10n.commonCancel),
+            ),
+            TextButton(
+              onPressed: () {
+                if (name.isEmpty || content.isEmpty) {
+                  AnxToast.show(l10n.commonInputCannotBeEmpty);
+                  return;
+                }
+                notifier.addPrompt(
+                  name: name,
+                  content: content,
+                  vocabularyOutput: vocabularyOutput,
+                );
+                Navigator.pop(context);
+                AnxToast.show(l10n.commonAddSuccess);
+              },
+              child: Text(l10n.commonConfirm),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              SmartDialog.dismiss();
-              nameController.dispose();
-              contentController.dispose();
-            },
-            child: Text(L10n.of(context).commonCancel),
-          ),
-          TextButton(
-            onPressed: () {
-              final name = nameController.text.trim();
-              final content = contentController.text.trim();
-
-              if (name.isEmpty || content.isEmpty) {
-                AnxToast.show(L10n.of(context).commonInputCannotBeEmpty);
-                return;
-              }
-
-              notifier.addPrompt(name: name, content: content);
-
-              SmartDialog.dismiss();
-              nameController.dispose();
-              contentController.dispose();
-
-              AnxToast.show(L10n.of(context).commonAddSuccess);
-            },
-            child: Text(L10n.of(context).commonConfirm),
-          ),
-        ],
       ),
     );
   }
@@ -822,3 +841,4 @@ class _AiRpmTileState extends State<_AiRpmTile> {
     );
   }
 }
+

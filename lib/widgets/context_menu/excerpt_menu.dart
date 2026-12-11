@@ -6,6 +6,8 @@ import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/main.dart';
 import 'package:anx_reader/models/book_note.dart';
 import 'package:anx_reader/page/reading_page.dart';
+import 'package:anx_reader/page/settings_page/ai.dart';
+import 'package:anx_reader/page/vocabulary_page.dart';
 import 'package:anx_reader/service/tts/tts_handler.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/utils/toast/common.dart';
@@ -15,6 +17,7 @@ import 'package:anx_reader/widgets/icon_and_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:iconsx_plus/iconsx_plus.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class ExcerptMenu extends StatefulWidget {
@@ -241,6 +244,85 @@ class ExcerptMenuState extends State<ExcerptMenu> {
     );
   }
 
+  Future<void> _openAiSkills() async {
+    final navigator = Navigator.of(context);
+    final l10n = L10n.of(context);
+    final passage = widget.annoContent;
+    final source = epubPlayerKey.currentState?.book.title ?? '';
+    final prompts = Prefs().userPrompts.where((prompt) => prompt.enabled).toList()
+      ..sort((a, b) => a.order.compareTo(b.order));
+
+    void openVocabulary(String title, {String? skill}) {
+      navigator.push(MaterialPageRoute<void>(
+        builder: (_) => VocabularyPickerPage(
+          title: title,
+          passage: passage,
+          source: source,
+          skill: skill,
+        ),
+      ));
+    }
+
+    widget.onClose();
+    final action = await showModalBottomSheet<VoidCallback>(
+      context: navigator.context,
+      useSafeArea: true,
+      builder: (sheetContext) => PointerInterceptor(
+        child: SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(l10n.vocabularyLookup),
+                onTap: () => Navigator.pop(
+                  sheetContext,
+                  () => openVocabulary(l10n.vocabularyLookup),
+                ),
+              ),
+              for (final prompt in prompts)
+                ListTile(
+                  leading: Icon(prompt.vocabularyOutput
+                      ? Icons.menu_book_outlined
+                      : Icons.auto_awesome_outlined),
+                  title: Text(prompt.name),
+                  onTap: () => Navigator.pop(sheetContext, () {
+                    if (prompt.vocabularyOutput) {
+                      openVocabulary(prompt.name, skill: prompt.content);
+                    } else {
+                      readingPageKey.currentState?.showAiChat(
+                        content: '${prompt.content}\n\n$passage',
+                        sendImmediate: true,
+                      );
+                    }
+                  }),
+                ),
+              ListTile(
+                leading: const Icon(Icons.bookmarks_outlined),
+                title: Text(l10n.vocabularyBook),
+                onTap: () => Navigator.pop(sheetContext, () {
+                  navigator.push(MaterialPageRoute<void>(
+                    builder: (_) => const VocabularyPage(),
+                  ));
+                }),
+              ),
+              ListTile(
+                leading: const Icon(Icons.tune),
+                title: Text(l10n.contextMenuManageAiSkills),
+                onTap: () => Navigator.pop(sheetContext, () {
+                  navigator.push(MaterialPageRoute<void>(
+                    builder: (_) => const AISettings(onlyUserPrompts: true),
+                  ));
+                }),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (navigator.mounted) action?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     Widget annotationMenu = Container(
@@ -376,6 +458,13 @@ class ExcerptMenuState extends State<ExcerptMenu> {
               icon: const Icon(EvaIcons.message_circle_outline),
               text: L10n.of(context).navBarAI,
             ),
+          if (EnvVar.enableAIFeature)
+            IconAndText(
+              compact: true,
+              onTap: _openAiSkills,
+              icon: const Icon(Icons.auto_awesome_outlined),
+              text: L10n.of(context).contextMenuAiSkills,
+            ),
           // share
           IconAndText(
             compact: true,
@@ -425,3 +514,4 @@ class ExcerptMenuState extends State<ExcerptMenu> {
     );
   }
 }
+

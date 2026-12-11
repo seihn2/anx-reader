@@ -72,6 +72,17 @@ class LangchainAiRegistry {
           _buildOpenAi(config),
           useAgent: useAgent,
         );
+      case AiProtocol.openaiResponses:
+        return _buildPipeline(
+          config,
+          ChatOpenAIResponses(
+            apiKey: config.apiKey,
+            baseUrl: config.baseUrl ?? 'https://api.openai.com/v1',
+            headers: config.headers.isEmpty ? null : config.headers,
+            defaultOptions: config.toOpenAIResponsesOptions(),
+          ),
+          useAgent: useAgent,
+        );
     }
   }
 
@@ -273,3 +284,4 @@ class LangchainPipeline {
   final List<Tool> tools;
   final ChatMessage? systemMessage;
 }
+

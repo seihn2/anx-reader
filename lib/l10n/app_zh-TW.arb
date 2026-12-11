@@ -1,4 +1,13 @@
 {
+  "contextMenuAiSkills": "AI 技能",
+  "contextMenuManageAiSkills": "管理 AI 技能",
+  "vocabularyLookup": "AI 查詞",
+  "vocabularyBook": "生詞本",
+  "vocabularyBookEmpty": "生詞本還沒有詞條。",
+  "vocabularyNoResults": "沒有找到合適的詞條。",
+  "vocabularyGenerateFailed": "詞條生成失敗，請檢查 AI 服務後重試。",
+  "vocabularySaveSelected": "儲存所選詞條",
+  "vocabularyOutputMode": "輸出詞條",
   "@@locale": "zh_TW",
   "appName": "Anx Reader",
   "appAbout": "關於 Anx Reader",
@@ -803,7 +812,7 @@
   "settingsNarrateAliyunEndpointTip": "設定為自動選擇或離您較近的區域",
   "settingsNarrateAliyunHelpText": "阿里雲智能語音互動提供語音合成服務，一般首次開通後可享 3 個月免費試用。",
   "settingsNarrateAzureHelpText": "微軟 Azure 每月提供 50 萬字元的免費 TTS 使用額度。您需要申請 Microsoft Azure TTS 資源金鑰才能使用此服務。",
-  "settingsNarrateOpenAiHelpText": "OpenAI 提供神經網路 TTS 語音。請設定 OpenAI API Key 與模型以使用此服務。",
+  "settingsNarrateOpenAiHelpText": "OpenAI 使用 AI 生成朗讀語音。可使用 Speech API，或填入 wss://api.openai.com/v1/realtime，模型選 gpt-realtime-2.1-mini。",
   "settingsNarrateOpenAiUrlDescription": "OpenAI TTS 介面位址",
   "settingsNarrateOpenAiKeyDescription": "OpenAI API Key",
   "settingsNarrateOpenAiModelDescription": "OpenAI TTS 模型（例如 gpt-4o-mini-tts）",
@@ -901,3 +910,4 @@
   "aiModelOrSelectBelow": "或從列表中選擇：",
   "aiChatFontSize": "字體大小"
 }
+

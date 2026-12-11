@@ -1,4 +1,13 @@
 {
+  "contextMenuAiSkills": "AI Skills",
+  "contextMenuManageAiSkills": "Manage AI Skills",
+  "vocabularyLookup": "AI Dictionary",
+  "vocabularyBook": "Vocabulary Book",
+  "vocabularyBookEmpty": "Your vocabulary book is empty.",
+  "vocabularyNoResults": "No vocabulary entries found.",
+  "vocabularyGenerateFailed": "Could not generate vocabulary entries. Check your AI provider and try again.",
+  "vocabularySaveSelected": "Save selected",
+  "vocabularyOutputMode": "Output vocabulary entries",
   "@@locale": "en",
   "appName": "Anx Reader",
   "appAbout": "About Anx Reader",
@@ -852,7 +861,7 @@
   "settingsNarrateAliyunEndpointTip": "Set to auto or choose a nearby region",
   "settingsNarrateAliyunHelpText": "Aliyun Intelligent Speech Interaction provides TTS. New accounts usually get a 3-month free trial after activation.",
   "settingsNarrateAzureHelpText": "Microsoft Azure provides a free quota of 500,000 characters per month for TTS. You need to apply for a Microsoft Azure TTS resource key to use this service.",
-  "settingsNarrateOpenAiHelpText": "OpenAI provides neural TTS voices. Configure your OpenAI API key and model to use this service.",
+  "settingsNarrateOpenAiHelpText": "OpenAI uses AI-generated narration. Use the Speech API or enter wss://api.openai.com/v1/realtime with gpt-realtime-2.1-mini.",
   "settingsNarrateOpenAiUrlDescription": "OpenAI TTS endpoint URL",
   "settingsNarrateOpenAiKeyDescription": "OpenAI API Key",
   "settingsNarrateOpenAiModelDescription": "OpenAI TTS model (e.g. gpt-4o-mini-tts)",
@@ -955,3 +964,4 @@
   "settingsAdvancedTrustUserCertificates": "Trust user / custom CA certificates",
   "settingsAdvancedTrustUserCertificatesDesc": "Allow HTTPS with user-installed or self-signed certificates (e.g. private Nextcloud). Off by default; keep off on untrusted networks."
 }
+

@@ -7,11 +7,14 @@ part 'ai_provider.g.dart';
 /// AI protocol type enumeration
 enum AiProtocol {
   openai('openai'),
+  openaiResponses('openai_responses'),
   claude('claude'),
   gemini('gemini');
 
   const AiProtocol(this.code);
   final String code;
+
+  bool get supportsModelListing => this == openai || this == openaiResponses;
 
   static AiProtocol fromCode(String code) {
     return AiProtocol.values.firstWhere(
@@ -153,3 +156,4 @@ class _LenientDateTimeConverter implements JsonConverter<DateTime?, Object?> {
   @override
   Object? toJson(DateTime? object) => object?.toIso8601String();
 }
+

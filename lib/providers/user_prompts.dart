@@ -24,6 +24,7 @@ class UserPrompts extends _$UserPrompts {
   void addPrompt({
     required String name,
     required String content,
+    bool vocabularyOutput = false,
   }) {
     final now = DateTime.now();
 
@@ -32,6 +33,7 @@ class UserPrompts extends _$UserPrompts {
       name: name,
       content: content,
       enabled: true,
+      vocabularyOutput: vocabularyOutput,
       order: state.length, // Add to the end
       createdAt: now,
       updatedAt: now,
@@ -123,3 +125,4 @@ class UserPrompts extends _$UserPrompts {
     ref.invalidateSelf();
   }
 }
+

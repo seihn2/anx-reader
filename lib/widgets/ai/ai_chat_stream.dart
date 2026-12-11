@@ -362,6 +362,11 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
     });
   }
 
+  void sendPrompt(String prompt) {
+    inputController.text = prompt;
+    _sendMessage();
+  }
+
   void _sendMessage({bool isRegenerate = false}) {
     if (_isStreaming) {
       return;
@@ -1256,3 +1261,4 @@ class _CollapsibleTextState extends State<_CollapsibleText> {
     );
   }
 }
+

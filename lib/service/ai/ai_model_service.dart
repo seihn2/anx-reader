@@ -1,6 +1,14 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
+Uri openAiApiBaseUrl(String url) {
+  final uri = Uri.parse(url.trim());
+  var path = uri.path.replaceFirst(RegExp(r'/+$'), '');
+  path = path.replaceFirst(RegExp(r'/(responses|chat/completions)$'), '');
+  if (path.isEmpty && uri.host == 'api.openai.com') path = '/v1';
+  return uri.replace(path: path);
+}
+
 /// Fetches the list of available model IDs from an OpenAI-compatible /models endpoint.
 ///
 /// Returns a sorted list of model ID strings on success, or throws an exception
@@ -10,12 +18,11 @@ Future<List<String>> fetchAiModels({
   required String apiKey,
   Duration timeout = const Duration(seconds: 10),
 }) async {
-  final baseUrl = url.trim();
-  final modelsUrl =
-      baseUrl.endsWith('/') ? '${baseUrl}models' : '$baseUrl/models';
+  final baseUrl = openAiApiBaseUrl(url);
+  final modelsUrl = baseUrl.replace(path: '${baseUrl.path}/models');
 
   final response = await http.get(
-    Uri.parse(modelsUrl),
+    modelsUrl,
     headers: {
       'Authorization': 'Bearer $apiKey',
       'Content-Type': 'application/json',
@@ -49,3 +56,4 @@ Future<List<String>> fetchAiModels({
   ids.sort();
   return ids;
 }
+

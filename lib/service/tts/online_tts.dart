@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/page/reading_page.dart';
@@ -24,7 +25,6 @@ class OnlineTts extends BaseTts {
   // ============ Configuration ============
   static const int _bufferCapacity = 10;
   static const int _batchSize = 5; // Max concurrent fetches
-  static const int _fetchTimeoutSeconds = 10;
   static const int _maxRetries = 2;
 
   // ============ Audio Player ============
@@ -292,14 +292,15 @@ class OnlineTts extends BaseTts {
       if (segment.isReady) return;
 
       try {
-        final bytes = await backend
+        final provider = backend;
+        final bytes = await provider
             .speak(
               segment.sentence.text,
               null,
               rate,
               pitch,
             )
-            .timeout(Duration(seconds: _fetchTimeoutSeconds));
+            .timeout(provider.requestTimeout);
 
         // Check if version is still valid (settings haven't changed during fetch)
         if (segment.fetchVersion != targetVersion) {
@@ -378,7 +379,7 @@ class OnlineTts extends BaseTts {
 
         // Play audio
         _playbackCompleter = Completer<void>();
-        final source = BytesSource(segment.audio!, mimeType: 'audio/mp3');
+        final source = _audioSource(segment.audio!);
 
         try {
           await audioPlayer.play(source);
@@ -485,9 +486,15 @@ class OnlineTts extends BaseTts {
 
     final bytes = await backend.speak(content, voice, rate, pitch);
     if (bytes.isNotEmpty) {
-      final source = BytesSource(bytes, mimeType: 'audio/mp3');
-      await audioPlayer.play(source);
+      await audioPlayer.play(_audioSource(bytes));
     }
+  }
+
+  BytesSource _audioSource(Uint8List bytes) {
+    final isWav = bytes.length >= 12 &&
+        String.fromCharCodes(bytes, 0, 4) == 'RIFF' &&
+        String.fromCharCodes(bytes, 8, 12) == 'WAVE';
+    return BytesSource(bytes, mimeType: isWav ? 'audio/wav' : 'audio/mp3');
   }
 
   @override
@@ -496,3 +503,4 @@ class OnlineTts extends BaseTts {
     isInit = false;
   }
 }
+

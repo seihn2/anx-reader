@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:langchain_anthropic/langchain_anthropic.dart';
 import 'package:langchain_google/langchain_google.dart';
 import 'package:langchain_openai/langchain_openai.dart';
+import 'package:anx_reader/service/ai/ai_model_service.dart';
 
 /// Normalized configuration for LangChain-backed chat providers.
 class LangchainAiConfig {
@@ -49,6 +50,22 @@ class LangchainAiConfig {
       temperature: temperature,
       topP: topP,
       maxTokens: maxTokens,
+    );
+  }
+
+  ChatOpenAIResponsesOptions toOpenAIResponsesOptions() {
+    return ChatOpenAIResponsesOptions(
+      model: model,
+      store: false,
+      temperature: temperature,
+      topP: topP,
+      maxOutputTokens: maxOutputTokens ?? maxTokens,
+      reasoningEffort: switch (reasoningEffort) {
+        AiReasoningEffort.auto => null,
+        AiReasoningEffort.low => ChatOpenAIResponsesReasoningEffort.low,
+        AiReasoningEffort.medium => ChatOpenAIResponsesReasoningEffort.medium,
+        AiReasoningEffort.high => ChatOpenAIResponsesReasoningEffort.high,
+      },
     );
   }
 
@@ -98,6 +115,7 @@ class LangchainAiConfig {
     required String apiKey,
     required String url,
     AiReasoningEffort reasoningEffort = AiReasoningEffort.auto,
+    bool useResponses = false,
   }) {
     final trimmedModel = model.trim();
     final trimmedKey = apiKey.trim();
@@ -115,7 +133,9 @@ class LangchainAiConfig {
       identifier: providerId,
       apiKey: trimmedKey,
       model: trimmedModel,
-      baseUrl: _deriveBaseUrl(trimmedUrl),
+      baseUrl: useResponses
+          ? openAiApiBaseUrl(trimmedUrl).toString()
+          : _deriveBaseUrl(trimmedUrl),
       reasoningEffort: reasoningEffort,
     );
   }
@@ -271,3 +291,4 @@ Map<String, dynamic>? mergeMaps(
   if (override != null) map.addAll(override);
   return map;
 }
+

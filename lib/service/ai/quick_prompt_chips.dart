@@ -25,7 +25,7 @@ List<AiQuickPromptChip> buildDefaultAiQuickPromptChips(BuildContext context) {
       label: L10n.of(context).settingsAiPromptMindmap,
       prompt: generatePromptMindmap().buildString(),
     ),
-    ...userPrompts.where((prompt) => prompt.enabled).map(
+    ...userPrompts.where((prompt) => prompt.enabled && !prompt.vocabularyOutput).map(
           (prompt) => AiQuickPromptChip(
             icon: Icons.person_outline,
             label: prompt.name,
@@ -34,3 +34,4 @@ List<AiQuickPromptChip> buildDefaultAiQuickPromptChips(BuildContext context) {
         ),
   ];
 }
+

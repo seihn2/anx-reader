@@ -1,4 +1,13 @@
 {
+  "contextMenuAiSkills": "AI 技能",
+  "contextMenuManageAiSkills": "管理 AI 技能",
+  "vocabularyLookup": "AI 查词",
+  "vocabularyBook": "生词本",
+  "vocabularyBookEmpty": "生词本还没有词条。",
+  "vocabularyNoResults": "没有找到合适的词条。",
+  "vocabularyGenerateFailed": "词条生成失败，请检查 AI 服务后重试。",
+  "vocabularySaveSelected": "保存所选词条",
+  "vocabularyOutputMode": "输出词条",
   "@@locale": "zh",
   "appName": "Anx Reader",
   "appAbout": "关于 Anx Reader",
@@ -818,7 +827,7 @@
   "settingsNarrateAliyunEndpointTip": "设置为自动选择或离您较近的区域",
   "settingsNarrateAliyunHelpText": "阿里云智能语音交互提供语音合成服务，一般首次开通后可享 3 个月免费试用。",
   "settingsNarrateAzureHelpText": "微软 Azure 每月提供 50 万字符的免费 TTS 使用额度。您需要申请 Microsoft Azure TTS 资源密钥才能使用此服务。",
-  "settingsNarrateOpenAiHelpText": "OpenAI 提供神经网络 TTS 语音。请配置 OpenAI API Key 与模型以使用此服务。",
+  "settingsNarrateOpenAiHelpText": "OpenAI 使用 AI 生成朗读语音。可使用 Speech API，或填写 wss://api.openai.com/v1/realtime，模型选 gpt-realtime-2.1-mini。",
   "settingsNarrateOpenAiUrlDescription": "OpenAI TTS 接口地址",
   "settingsNarrateOpenAiKeyDescription": "OpenAI API Key",
   "settingsNarrateOpenAiModelDescription": "OpenAI TTS 模型（例如 gpt-4o-mini-tts）",
@@ -955,3 +964,4 @@
   "settingsAdvancedTrustUserCertificates": "信任用户/自定义 CA 证书",
   "settingsAdvancedTrustUserCertificatesDesc": "允许使用用户安装或自签名证书的 HTTPS（如私有 Nextcloud）。默认关闭；在不可信网络请保持关闭。"
 }
+

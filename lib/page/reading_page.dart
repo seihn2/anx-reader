@@ -615,7 +615,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
       // User custom prompts (enabled only)
       ...Prefs()
           .userPrompts
-          .where((p) => p.enabled)
+          .where((p) => p.enabled && !p.vocabularyOutput)
           .map((userPrompt) => AiQuickPromptChip(
                 icon: Icons.person_outline,
                 label: userPrompt.name,
@@ -674,6 +674,11 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                 ),
               ));
     } else {
+      final existingChat = aiChatKey.currentState;
+      if (existingChat != null && sendImmediate && content != null) {
+        existingChat.sendPrompt(content);
+        return;
+      }
       setState(() {
         final maxWidth = _aiChatMaxWidth(navigatorKey.currentContext!);
         final maxHeight = _aiChatMaxHeight(navigatorKey.currentContext!);
@@ -1065,3 +1070,4 @@ class ReadingPageState extends ConsumerState<ReadingPage>
     );
   }
 }
+

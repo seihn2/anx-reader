@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/service/tts/models/tts_voice.dart';
+import 'package:anx_reader/service/tts/openai_realtime_tts.dart';
 import 'package:anx_reader/service/tts/tts_service.dart';
 import 'package:anx_reader/service/tts/tts_service_provider.dart';
 import 'package:flutter/widgets.dart';
@@ -21,6 +22,17 @@ class OpenAiTtsProvider extends TtsServiceProvider {
   static const String _defaultUrl = 'https://api.openai.com/v1/audio/speech';
   static const String _defaultModel = 'gpt-4o-mini-tts';
   static const String _defaultVoice = 'alloy';
+
+  bool _isRealtime(Uri uri) => uri.scheme == 'wss' || uri.scheme == 'ws';
+
+  bool get _usesRealtime {
+    final url = getConfig()['url']?.toString().trim() ?? _defaultUrl;
+    return _isRealtime(Uri.tryParse(url) ?? Uri());
+  }
+
+  @override
+  Duration get requestTimeout =>
+      _usesRealtime ? openAiRealtimeTtsTimeout : super.requestTimeout;
 
   @override
   TtsService get service => TtsService.openai;
@@ -122,9 +134,21 @@ class OpenAiTtsProvider extends TtsServiceProvider {
       rate,
       pitch,
     );
+    final endpoint = Uri.parse(url);
+
+    if (_isRealtime(endpoint)) {
+      return synthesizeOpenAiRealtimeSpeech(
+        endpoint: endpoint,
+        apiKey: key,
+        model: model,
+        voice: resolvedVoice,
+        text: text,
+        instructions: instructions,
+      );
+    }
 
     final response = await http.post(
-      Uri.parse(url),
+      endpoint,
       headers: {
         'Authorization': 'Bearer $key',
         'Content-Type': 'application/json',
@@ -158,6 +182,20 @@ class OpenAiTtsProvider extends TtsServiceProvider {
 
   @override
   Future<List<TtsVoice>> getVoices() async {
+    if (_usesRealtime) {
+      return const [
+        TtsVoice(shortName: 'alloy', name: 'Alloy', locale: 'en-US'),
+        TtsVoice(shortName: 'ash', name: 'Ash', locale: 'en-US'),
+        TtsVoice(shortName: 'ballad', name: 'Ballad', locale: 'en-US'),
+        TtsVoice(shortName: 'cedar', name: 'Cedar', locale: 'en-US'),
+        TtsVoice(shortName: 'coral', name: 'Coral', locale: 'en-US'),
+        TtsVoice(shortName: 'echo', name: 'Echo', locale: 'en-US'),
+        TtsVoice(shortName: 'marin', name: 'Marin', locale: 'en-US'),
+        TtsVoice(shortName: 'sage', name: 'Sage', locale: 'en-US'),
+        TtsVoice(shortName: 'shimmer', name: 'Shimmer', locale: 'en-US'),
+        TtsVoice(shortName: 'verse', name: 'Verse', locale: 'en-US'),
+      ];
+    }
     return const [
       TtsVoice(shortName: 'alloy', name: 'Alloy', locale: 'en-US'),
       TtsVoice(shortName: 'ash', name: 'Ash', locale: 'en-US'),
@@ -195,3 +233,4 @@ class OpenAiTtsProvider extends TtsServiceProvider {
     saveConfig(config);
   }
 }
+

@@ -7,7 +7,6 @@ import 'package:anx_reader/service/ai/index.dart';
 import 'package:anx_reader/service/ai/prompt_generate.dart';
 import 'package:anx_reader/widgets/ai/ai_stream.dart';
 import 'package:anx_reader/widgets/common/anx_button.dart';
-import 'package:anx_reader/widgets/common/anx_segmented_button.dart';
 import 'package:anx_reader/widgets/common/container/filled_container.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +30,7 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
   late TextEditingController _nameController;
   late TextEditingController _urlController;
   late TextEditingController _modelController;
+  String? _providerId;
 
   AiProtocol _selectedProtocol = AiProtocol.openai;
   AiReasoningEffort _reasoningEffort = AiReasoningEffort.auto;
@@ -42,6 +42,7 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
   @override
   void initState() {
     super.initState();
+    _providerId = widget.providerId;
 
     final provider = widget.providerId != null
         ? ref
@@ -72,15 +73,15 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final provider = widget.providerId != null
+    final provider = _providerId != null
         ? ref
             .watch(aiProvidersProvider)
-            .firstWhere((p) => p.id == widget.providerId)
+            .firstWhere((p) => p.id == _providerId)
         : null;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.providerId == null
+        title: Text(_providerId == null
             ? l10n.settingsAiProvidersAdd
             : l10n.settingsAiProviderName),
         actions: [
@@ -107,28 +108,35 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
             const SizedBox(height: 16),
 
             // Protocol Type
-            Text(l10n.settingsAiProviderProtocol,
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            AnxSegmentedButton<AiProtocol>(
-              selected: {_selectedProtocol},
-              segments: [
-                SegmentButtonItem(
+            DropdownButtonFormField<AiProtocol>(
+              initialValue: _selectedProtocol,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: l10n.settingsAiProviderProtocol,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem(
                   value: AiProtocol.openai,
-                  label: l10n.settingsAiProviderProtocolOpenai,
+                  child: Text(l10n.settingsAiProviderProtocolOpenai),
                 ),
-                SegmentButtonItem(
+                const DropdownMenuItem(
+                  value: AiProtocol.openaiResponses,
+                  child: Text('OpenAI Responses'),
+                ),
+                DropdownMenuItem(
                   value: AiProtocol.claude,
-                  label: l10n.settingsAiProviderProtocolClaude,
+                  child: Text(l10n.settingsAiProviderProtocolClaude),
                 ),
-                SegmentButtonItem(
+                DropdownMenuItem(
                   value: AiProtocol.gemini,
-                  label: l10n.settingsAiProviderProtocolGemini,
+                  child: Text(l10n.settingsAiProviderProtocolGemini),
                 ),
               ],
-              onSelectionChanged: (Set<AiProtocol> selection) {
+              onChanged: (protocol) {
+                if (protocol == null) return;
                 setState(() {
-                  _selectedProtocol = selection.first;
+                  _selectedProtocol = protocol;
                   _isModified = true;
                 });
               },
@@ -141,7 +149,7 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
               decoration: InputDecoration(
                 labelText: l10n.settingsAiProviderUrl,
                 border: const OutlineInputBorder(),
-                helperText: _selectedProtocol == AiProtocol.openai
+                helperText: _selectedProtocol.supportsModelListing
                     ? l10n.settingsAiProviderUrlHint
                     : null,
               ),
@@ -160,7 +168,7 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
                     ),
                   ),
                 ),
-                if (_selectedProtocol == AiProtocol.openai) ...[
+                if (_selectedProtocol.supportsModelListing) ...[
                   const SizedBox(width: 8),
                   AnxButton(
                     key: _fetchButtonKey,
@@ -608,39 +616,39 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
       return;
     }
 
+    _persistProvider();
+    Navigator.pop(context);
+  }
+
+  void _persistProvider() {
+    final notifier = ref.read(aiProvidersProvider.notifier);
+    final providerId = _providerId;
+    final existing = providerId == null ? null : notifier.getProviderById(providerId);
     final provider = AiProvider(
-      id: widget.providerId ?? const Uuid().v4(),
+      id: providerId ?? const Uuid().v4(),
       title: _nameController.text,
       url: _urlController.text,
       protocol: _selectedProtocol,
       enabled: true,
-      isBuiltin: widget.providerId != null
-          ? ref
-              .read(aiProvidersProvider)
-              .firstWhere((p) => p.id == widget.providerId)
-              .isBuiltin
-          : false,
+      isBuiltin: existing?.isBuiltin ?? false,
       apiKeys: _apiKeys,
       model: _modelController.text,
       reasoningEffort: _reasoningEffort,
       keyIndex: 0,
-      createdAt: widget.providerId != null
-          ? ref
-              .read(aiProvidersProvider)
-              .firstWhere((p) => p.id == widget.providerId)
-              .createdAt
-          : DateTime.now(),
+      createdAt: existing?.createdAt ?? DateTime.now(),
       updatedAt: DateTime.now(),
     );
 
-    if (widget.providerId == null) {
-      ref.read(aiProvidersProvider.notifier).addProvider(provider);
+    if (providerId == null) {
+      notifier.addProvider(provider);
     } else {
-      ref.read(aiProvidersProvider.notifier).updateProvider(provider);
+      notifier.updateProvider(provider);
     }
 
-    setState(() => _isModified = false);
-    Navigator.pop(context);
+    setState(() {
+      _providerId = provider.id;
+      _isModified = false;
+    });
   }
 
   void _testConnection() {
@@ -657,43 +665,14 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
     }
 
     // Save any pending changes before testing so the provider has the latest config
-    if (_isModified) {
+    if (_isModified || _providerId == null) {
       if (_nameController.text.isEmpty || _urlController.text.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.commonFailed)),
         );
         return;
       }
-      final provider = AiProvider(
-        id: widget.providerId ?? const Uuid().v4(),
-        title: _nameController.text,
-        url: _urlController.text,
-        protocol: _selectedProtocol,
-        enabled: true,
-        isBuiltin: widget.providerId != null
-            ? ref
-                .read(aiProvidersProvider)
-                .firstWhere((p) => p.id == widget.providerId)
-                .isBuiltin
-            : false,
-        apiKeys: _apiKeys,
-        model: _modelController.text,
-        reasoningEffort: _reasoningEffort,
-        keyIndex: 0,
-        createdAt: widget.providerId != null
-            ? ref
-                .read(aiProvidersProvider)
-                .firstWhere((p) => p.id == widget.providerId)
-                .createdAt
-            : DateTime.now(),
-        updatedAt: DateTime.now(),
-      );
-      if (widget.providerId == null) {
-        ref.read(aiProvidersProvider.notifier).addProvider(provider);
-      } else {
-        ref.read(aiProvidersProvider.notifier).updateProvider(provider);
-      }
-      setState(() => _isModified = false);
+      _persistProvider();
     }
 
     SmartDialog.show(
@@ -706,7 +685,7 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
           width: double.maxFinite,
           child: AiStream(
             prompt: generatePromptTest(),
-            identifier: widget.providerId,
+            identifier: _providerId,
             regenerate: true,
           ),
         ),
@@ -714,3 +693,4 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
     );
   }
 }
+

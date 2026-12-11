@@ -100,6 +100,7 @@ Stream<String> _generateStream({
             apiKey: apiKey,
             url: provider.url,
             reasoningEffort: provider.reasoningEffort,
+            useResponses: provider.protocol == AiProtocol.openaiResponses,
           );
 
           AnxLog.info(
@@ -165,6 +166,7 @@ Stream<String> _generateStream({
               apiKey: apiKey,
               url: provider.url,
               reasoningEffort: provider.reasoningEffort,
+              useResponses: provider.protocol == AiProtocol.openaiResponses,
             );
 
             AnxLog.info(
@@ -372,3 +374,4 @@ String? _latestUserMessage(List<ChatMessage> messages) {
   }
   return null;
 }
+

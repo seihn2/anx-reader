@@ -26,6 +26,8 @@ abstract class _TtsService {}
 abstract class TtsServiceProvider extends ServiceProvider<dynamic> {
   String get serviceId => service.toString().split('.').last;
 
+  Duration get requestTimeout => const Duration(seconds: 10);
+
   /// The display label for this service.
   @override
   String getLabel(BuildContext context);
@@ -73,3 +75,4 @@ abstract class TtsServiceProvider extends ServiceProvider<dynamic> {
     return selected;
   }
 }
+
