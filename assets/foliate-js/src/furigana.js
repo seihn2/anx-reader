@@ -4,6 +4,10 @@ const isJapanese = code => /^ja(?:-|$)/i.test(code ?? '')
 const excluded = 'ruby, rt, rp, script, style, pre, code, textarea, svg, math'
 const generated = 'ruby[data-ls-furigana]'
 
+export const isInlineFurigana = element =>
+  Boolean(element?.matches?.('span.furigana') &&
+    /^(?:〔[ぁ-ゖー]+〕|《[ぁ-ゖー]+》)$/.test(element.textContent.trim()))
+
 export function textWithoutReadings(root, excludeTranslations = true) {
   const pieces = []
   const visit = node => {
@@ -11,7 +15,7 @@ export function textWithoutReadings(root, excludeTranslations = true) {
       pieces.push(node.nodeValue)
       return
     }
-    if (node.matches?.('rt, rp') ||
+    if (node.matches?.('rt, rp') || isInlineFurigana(node) ||
       (excludeTranslations && node.matches?.('.translated-text'))) return
     if (node.localName === 'br') pieces.push('\n')
     else for (const child of node.childNodes) visit(child)
@@ -111,6 +115,7 @@ export class Furigana {
       const node = walker.currentNode
       const parent = node.parentElement
       if (!parent || !kanji.test(node.nodeValue) || parent.closest(excluded)) continue
+      if (isInlineFurigana(node.nextSibling)) continue
       if (!translated && parent.closest('.translated-text')) continue
       const language = parent.closest('[lang]')
       if (language && language !== doc.documentElement

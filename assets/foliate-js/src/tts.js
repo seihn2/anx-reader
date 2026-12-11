@@ -1,3 +1,5 @@
+import { isInlineFurigana } from './furigana.js'
+
 const blockTags = new Set([
     'article', 'aside', 'audio', 'blockquote', 'caption',
     'details', 'dialog', 'div', 'dl', 'dt', 'dd',
@@ -23,7 +25,7 @@ const isLocalLink = href => {
 const shouldSkipTextNode = node => {
     const parent = node.parentElement
     if (!parent) return false
-    if (parent.closest('rt, rp')) return true
+    if (parent.closest('rt, rp') || isInlineFurigana(parent)) return true
     const anchor = parent.closest('a')
     if (!anchor) return false
     return isLocalLink(anchor.getAttribute('href'))

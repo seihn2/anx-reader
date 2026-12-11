@@ -22,6 +22,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -34,7 +37,35 @@ jobs:
           flutter gen-l10n
           dart run build_runner build --delete-conflicting-outputs
       - name: Build universal APK
-        run: flutter build apk --release --no-pub --build-name=1.15.0 --build-number=6353
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/lingoshelf-central-mirror.gradle" <<'GRADLE'
+          def kotlinMirror = { repositories ->
+              repositories.maven {
+                  url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+                  content { includeGroupByRegex('org[.]jetbrains[.]kotlin([.].*)?') }
+              }
+          }
+          gradle.beforeSettings { settings ->
+              kotlinMirror(settings.pluginManagement.repositories)
+              settings.pluginManagement.repositories.gradlePluginPortal()
+          }
+          gradle.beforeProject { project ->
+              kotlinMirror(project.buildscript.repositories)
+              kotlinMirror(project.repositories)
+          }
+          GRADLE
+          for attempt in 1 2 3; do
+            if flutter build apk --release --no-pub --build-name=1.15.0 --build-number=6353 2>&1 | tee "$RUNNER_TEMP/flutter-apk.log"; then
+              exit 0
+            fi
+            if [ "$attempt" = 3 ] || ! grep -Eiq 'status code (429|502|503|504)|connection reset|read timed out' "$RUNNER_TEMP/flutter-apk.log"; then
+              exit 1
+            fi
+            sleep "$((attempt * 20))"
+          done
       - name: Collect unsigned APK and signing tool
         run: |
           mkdir -p android-artifact
