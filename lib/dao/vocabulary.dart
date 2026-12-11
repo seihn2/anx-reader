@@ -47,7 +47,11 @@ class VocabularyDao {
     return rows.map(VocabularyEntry.fromMap).toList(growable: false);
   }
 
-  Future<void> saveAll(Iterable<VocabularyEntry> entries, String source) async {
+  Future<void> saveAll(
+    Iterable<VocabularyEntry> entries,
+    String source, {
+    bool includeEntrySource = false,
+  }) async {
     final db = await _open();
     final batch = db.batch();
     final savedAt = DateTime.now().millisecondsSinceEpoch;
@@ -59,11 +63,13 @@ class VocabularyDao {
         'reading': entry.reading,
         'partOfSpeech': entry.partOfSpeech,
         'example': entry.example,
-        'source': source,
+        'source': [
+          if (source.isNotEmpty) source,
+          if (includeEntrySource && entry.source.isNotEmpty) entry.source,
+        ].join(' · '),
         'saved_at': savedAt,
       }, conflictAlgorithm: sqlite.ConflictAlgorithm.ignore);
     }
     await batch.commit(noResult: true);
   }
 }
-

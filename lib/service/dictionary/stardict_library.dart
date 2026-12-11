@@ -1,0 +1,299 @@
+import 'dart:io';
+
+import 'package:anx_reader/models/vocabulary_entry.dart';
+import 'package:anx_reader/utils/get_path/databases_path.dart';
+import 'package:anx_reader/utils/platform_utils.dart';
+import 'package:path/path.dart' as path;
+import 'package:sqflite/sqflite.dart' as sqlite;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
+import 'package:uuid/uuid.dart';
+
+import 'stardict_format.dart';
+import 'stardict_import.dart';
+
+final starDictLibrary = StarDictLibrary(
+  directory: () async => path.join(await getAnxDataBasesPath(), 'stardict'),
+  factory: switch (AnxPlatform.type) {
+    AnxPlatformEnum.android ||
+    AnxPlatformEnum.macos ||
+    AnxPlatformEnum.ohos => sqlite.databaseFactory,
+    AnxPlatformEnum.ios ||
+    AnxPlatformEnum.linux ||
+    AnxPlatformEnum.windows => ffi.databaseFactoryFfi,
+  },
+);
+
+typedef InstalledStarDict = ({String id, String title, int wordCount});
+
+class StarDictLibrary {
+  StarDictLibrary({
+    required Future<String> Function() directory,
+    required sqlite.DatabaseFactory factory,
+  }) : _directory = directory,
+       _factory = factory;
+
+  static const _indexBatchSize = 512;
+  static const _maxDefinitionBytes = 1024 * 1024;
+  final Future<String> Function() _directory;
+  final sqlite.DatabaseFactory _factory;
+
+  Future<sqlite.Database> _open() async {
+    final directory = await _directory();
+    await Directory(directory).create(recursive: true);
+    return _factory.openDatabase(
+      path.join(directory, 'catalog.db'),
+      options: sqlite.OpenDatabaseOptions(
+        version: 1,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (db, _) async {
+          await db.execute('''
+            CREATE TABLE dictionaries (
+              id TEXT PRIMARY KEY,
+              title TEXT NOT NULL,
+              count INTEGER NOT NULL,
+              sequence TEXT NOT NULL,
+              sort_order INTEGER NOT NULL
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE words (
+              dictionary TEXT NOT NULL REFERENCES dictionaries(id) ON DELETE CASCADE,
+              ordinal INTEGER NOT NULL,
+              term TEXT NOT NULL,
+              lookup_key TEXT NOT NULL,
+              byte_offset INTEGER NOT NULL,
+              byte_count INTEGER NOT NULL,
+              PRIMARY KEY (dictionary, ordinal)
+            )
+          ''');
+          await db.execute('CREATE INDEX word_lookup ON words(lookup_key)');
+          await db.execute('''
+            CREATE TABLE synonyms (
+              dictionary TEXT NOT NULL,
+              ordinal INTEGER NOT NULL,
+              lookup_key TEXT NOT NULL,
+              PRIMARY KEY (lookup_key, dictionary, ordinal),
+              FOREIGN KEY (dictionary, ordinal)
+                REFERENCES words(dictionary, ordinal) ON DELETE CASCADE
+            )
+          ''');
+          await db.execute(
+            'CREATE INDEX synonym_word ON synonyms(dictionary, ordinal)',
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> close() async => (await _open()).close();
+
+  Future<List<InstalledStarDict>> list() async {
+    final db = await _open();
+    final rows = await db.query('dictionaries', orderBy: 'sort_order');
+    return rows
+        .map(
+          (row) => (
+            id: row['id'] as String,
+            title: row['title'] as String,
+            wordCount: row['count'] as int,
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> reorder(List<String> ids) async {
+    final db = await _open();
+    final batch = db.batch();
+    for (var index = 0; index < ids.length; index++) {
+      batch.update(
+        'dictionaries',
+        {'sort_order': index},
+        where: 'id = ?',
+        whereArgs: [ids[index]],
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  Future<InstalledStarDict> importFiles(List<String> files) async {
+    final directory = Directory(await _directory()).absolute;
+    await directory.create(recursive: true);
+    final staging = await directory.createTemp('import-');
+    final id = const Uuid().v4();
+    final data = File(path.join(directory.path, '$id.dict'));
+    try {
+      final prepared = await prepareStarDict(files, staging.path);
+      final dataSize = await prepared.data.length();
+      await prepared.data.rename(data.path);
+      final db = await _open();
+      await db.transaction((txn) async {
+        final info = prepared.info;
+        final order =
+            (await txn.rawQuery(
+                  'SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM dictionaries',
+                )).single['next']
+                as int;
+        await txn.insert('dictionaries', {
+          'id': id,
+          'title': info.title,
+          'count': info.wordCount,
+          'sequence': info.sequence,
+          'sort_order': order,
+        });
+        var count = 0;
+        var batch = txn.batch();
+        await for (final word in readStarDictIndex(
+          prepared.index,
+          offsetBytes: info.offsetBytes,
+        )) {
+          if (count >= info.wordCount ||
+              word.offset < 0 ||
+              word.offset > dataSize ||
+              word.size > dataSize - word.offset ||
+              starDictKey(word.term).isEmpty) {
+            throw const FormatException(
+              'Invalid word offset in StarDict index',
+            );
+          }
+          batch.insert('words', {
+            'dictionary': id,
+            'ordinal': count,
+            'term': word.term,
+            'lookup_key': starDictKey(word.term),
+            'byte_offset': word.offset,
+            'byte_count': word.size,
+          });
+          count++;
+          if (count % _indexBatchSize == 0) {
+            await batch.commit(noResult: true);
+            batch = txn.batch();
+          }
+        }
+        await batch.commit(noResult: true);
+        if (count != info.wordCount) {
+          throw const FormatException(
+            'StarDict word count does not match its index',
+          );
+        }
+
+        final synonyms = prepared.synonyms;
+        if (synonyms != null) {
+          await _addSynonyms(txn, id, count, synonyms, info.synonymCount);
+        }
+      });
+      return (
+        id: id,
+        title: prepared.info.title,
+        wordCount: prepared.info.wordCount,
+      );
+    } catch (_) {
+      if (await data.exists()) await data.delete();
+      rethrow;
+    } finally {
+      if (path.isWithin(directory.path, staging.absolute.path)) {
+        await staging.delete(recursive: true);
+      }
+    }
+  }
+
+  Future<void> _addSynonyms(
+    sqlite.Transaction txn,
+    String id,
+    int wordCount,
+    File synonyms,
+    int? expectedCount,
+  ) async {
+    var count = 0;
+    var batch = txn.batch();
+    await for (final alias in readStarDictIndex(
+      synonyms,
+      offsetBytes: 4,
+      aliases: true,
+    )) {
+      if (alias.offset >= wordCount || starDictKey(alias.term).isEmpty) {
+        throw const FormatException('Invalid synonym in StarDict index');
+      }
+      batch.insert('synonyms', {
+        'dictionary': id,
+        'ordinal': alias.offset,
+        'lookup_key': starDictKey(alias.term),
+      }, conflictAlgorithm: sqlite.ConflictAlgorithm.ignore);
+      if (++count % _indexBatchSize == 0) {
+        await batch.commit(noResult: true);
+        batch = txn.batch();
+      }
+    }
+    await batch.commit(noResult: true);
+    if (expectedCount != null && count != expectedCount) {
+      throw const FormatException(
+        'StarDict synonym count does not match its index',
+      );
+    }
+  }
+
+  Future<void> remove(String id) async {
+    final db = await _open();
+    final rows = await db.delete(
+      'dictionaries',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (rows == 0) return;
+    final data = File(path.join(await _directory(), '$id.dict'));
+    if (await data.exists()) await data.delete();
+  }
+
+  Future<List<VocabularyEntry>> lookup(String selection) async {
+    final key = starDictKey(selection);
+    if (key.isEmpty || key.length > 1024) return [];
+    final db = await _open();
+    final directory = await _directory();
+    for (final candidate in [key, ...starDictFallbacks(key)]) {
+      final rows = await db.rawQuery(
+        '''
+        WITH matches AS (
+          SELECT dictionary, ordinal FROM words WHERE lookup_key = ?
+          UNION
+          SELECT dictionary, ordinal FROM synonyms WHERE lookup_key = ?
+        )
+        SELECT w.dictionary, w.term, w.byte_offset, w.byte_count,
+               d.title, d.sequence
+        FROM matches m
+        JOIN words w ON w.dictionary = m.dictionary AND w.ordinal = m.ordinal
+        JOIN dictionaries d ON d.id = w.dictionary
+        ORDER BY d.sort_order, w.ordinal
+        LIMIT 24
+      ''',
+        [candidate, candidate],
+      );
+      final results = <VocabularyEntry>[];
+      for (final row in rows) {
+        final size = row['byte_count'] as int;
+        if (size <= 0 || size > _maxDefinitionBytes) continue;
+        final id = row['dictionary'] as String;
+        final file = File(path.join(directory, '$id.dict'));
+        if (!await file.exists()) continue;
+        final data = await file.open();
+        try {
+          await data.setPosition(row['byte_offset'] as int);
+          final bytes = await data.read(size);
+          if (bytes.length != size) continue;
+          final entry = decodeStarDictEntry(
+            row['term'] as String,
+            bytes,
+            row['sequence'] as String,
+            row['title'] as String,
+          );
+          if (entry.definition.isNotEmpty) results.add(entry);
+        } on FormatException {
+          // A broken entry must not hide matches from other dictionaries.
+          continue;
+        } finally {
+          await data.close();
+        }
+      }
+      if (results.isNotEmpty) return results;
+    }
+    return [];
+  }
+}

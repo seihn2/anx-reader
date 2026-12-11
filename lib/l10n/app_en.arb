@@ -1,4 +1,15 @@
 {
+  "dictionaryLookup": "Look Up",
+  "dictionarySettings": "Offline Dictionaries",
+  "dictionaryImport": "Import StarDict",
+  "dictionaryImportHint": "Choose a StarDict ZIP or select the matching .ifo, .idx or .idx.gz, and .dict or .dict.dz files together. Include the .syn file if provided.",
+  "dictionaryWordCount": "{count} headwords",
+  "dictionaryRemove": "Remove Dictionary",
+  "dictionaryNoMatch": "No entries in the installed dictionaries.",
+  "dictionaryRetry": "Try Again",
+  "dictionaryOperationFailed": "Could not read or update the dictionary. Check the selected StarDict files and available storage.",
+  "dictionarySaveFailed": "Could not save the selected entries.",
+  "@dictionaryWordCount": {"placeholders": {"count": {"type": "int"}}},
   "contextMenuAiSkills": "AI Skills",
   "contextMenuManageAiSkills": "Manage AI Skills",
   "vocabularyLookup": "AI Dictionary",
@@ -964,4 +975,3 @@
   "settingsAdvancedTrustUserCertificates": "Trust user / custom CA certificates",
   "settingsAdvancedTrustUserCertificatesDesc": "Allow HTTPS with user-installed or self-signed certificates (e.g. private Nextcloud). Off by default; keep off on untrusted networks."
 }
-

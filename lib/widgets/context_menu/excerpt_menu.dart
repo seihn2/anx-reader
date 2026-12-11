@@ -13,6 +13,7 @@ import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/book_share/excerpt_share_service.dart';
 import 'package:anx_reader/widgets/common/axis_flex.dart';
+import 'package:anx_reader/widgets/context_menu/offline_dictionary_sheet.dart';
 import 'package:anx_reader/widgets/icon_and_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -353,6 +354,22 @@ class ExcerptMenuState extends State<ExcerptMenu> {
         axis: widget.axis,
         mainAxisSize: MainAxisSize.min,
         children: [
+          IconAndText(
+            compact: true,
+            onTap: () {
+              final navigator = Navigator.of(context);
+              final book = epubPlayerKey.currentState?.book.title ?? '';
+              widget.onClose();
+              showOfflineDictionary(
+                navigator,
+                selection: widget.annoContent,
+                book: book,
+                contextText: widget.contextText,
+              );
+            },
+            icon: const Icon(Icons.menu_book_outlined),
+            text: L10n.of(context).dictionaryLookup,
+          ),
           // copy
           IconAndText(
             compact: true,
@@ -518,4 +535,3 @@ class ExcerptMenuState extends State<ExcerptMenu> {
     );
   }
 }
-

@@ -1,4 +1,14 @@
 {
+  "dictionaryLookup": "查詞",
+  "dictionarySettings": "離線詞典",
+  "dictionaryImport": "匯入 StarDict",
+  "dictionaryImportHint": "選擇 StarDict ZIP 壓縮檔，或一起選擇同名的 .ifo、.idx（或 .idx.gz）和 .dict（或 .dict.dz）檔案。如果有 .syn 檔案，也可以一併選取。",
+  "dictionaryWordCount": "{count} 個詞頭",
+  "dictionaryRemove": "移除詞典",
+  "dictionaryNoMatch": "已安裝的詞典中沒有找到釋義。",
+  "dictionaryRetry": "重試",
+  "dictionaryOperationFailed": "詞典讀取或更新失敗。請檢查所選的 StarDict 檔案和可用空間。",
+  "dictionarySaveFailed": "所選詞條儲存失敗。",
   "contextMenuAiSkills": "AI 技能",
   "contextMenuManageAiSkills": "管理 AI 技能",
   "vocabularyLookup": "AI 查詞",
@@ -910,4 +920,3 @@
   "aiModelOrSelectBelow": "或從列表中選擇：",
   "aiChatFontSize": "字體大小"
 }
-

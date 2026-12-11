@@ -1,4 +1,14 @@
 {
+  "dictionaryLookup": "查词",
+  "dictionarySettings": "离线词典",
+  "dictionaryImport": "导入 StarDict",
+  "dictionaryImportHint": "选择 StarDict ZIP 压缩包，或同时选择同名的 .ifo、.idx（或 .idx.gz）和 .dict（或 .dict.dz）文件。如果有 .syn 文件，也可以一并选中。",
+  "dictionaryWordCount": "{count} 个词头",
+  "dictionaryRemove": "移除词典",
+  "dictionaryNoMatch": "已安装的词典中没有找到释义。",
+  "dictionaryRetry": "重试",
+  "dictionaryOperationFailed": "词典读取或更新失败。请检查所选 StarDict 文件和可用空间。",
+  "dictionarySaveFailed": "所选词条保存失败。",
   "contextMenuAiSkills": "AI 技能",
   "contextMenuManageAiSkills": "管理 AI 技能",
   "vocabularyLookup": "AI 查词",
@@ -964,4 +974,3 @@
   "settingsAdvancedTrustUserCertificates": "信任用户/自定义 CA 证书",
   "settingsAdvancedTrustUserCertificatesDesc": "允许使用用户安装或自签名证书的 HTTPS（如私有 Nextcloud）。默认关闭；在不可信网络请保持关闭。"
 }
-

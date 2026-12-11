@@ -1,6 +1,7 @@
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/iap_page.dart';
 import 'package:anx_reader/page/settings_page/more_settings_page.dart';
+import 'package:anx_reader/page/settings_page/offline_dictionaries.dart';
 import 'package:anx_reader/page/vocabulary_page.dart';
 import 'package:anx_reader/providers/iap.dart';
 import 'package:anx_reader/service/iap/iap_service.dart';
@@ -64,15 +65,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
               const Divider(),
               const MoreSettings(),
-              if (EnvVar.enableAIFeature)
-                ListTile(
-                  leading: const Icon(Icons.bookmarks_outlined),
-                  title: Text(L10n.of(context).vocabularyBook),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const VocabularyPage()),
-                  ),
+              ListTile(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(L10n.of(context).dictionarySettings),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const OfflineDictionariesPage()),
                 ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.bookmarks_outlined),
+                title: Text(L10n.of(context).vocabularyBook),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const VocabularyPage()),
+                ),
+              ),
               if (EnvVar.enableInAppPurchase)
                 ListTile(
                   title: Text(L10n.of(context).iapPageTitle),
@@ -96,4 +104,3 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 }
-
