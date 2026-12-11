@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/page/reading_page.dart';
+import 'package:anx_reader/service/translate/index.dart';
 import 'package:anx_reader/widgets/common/axis_flex.dart';
 import 'package:anx_reader/widgets/context_menu/excerpt_menu.dart';
 import 'package:anx_reader/widgets/context_menu/reader_note_menu.dart';
@@ -339,10 +340,18 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
     maxHeight = math.max(0, maxHeight);
 
     final double minHeight = math.min(original.minHeight, maxHeight);
+    final bool showAiTranslation =
+        _showTranslationMenu && Prefs().translateService == TranslateService.ai;
+    final double maxWidth = showAiTranslation
+        ? math.min(
+            560,
+            math.max(0, widget.viewportRect.width - widget.horizontalMargin * 2),
+          )
+        : original.maxWidth;
 
     return BoxConstraints(
       minWidth: original.minWidth,
-      maxWidth: original.maxWidth,
+      maxWidth: maxWidth,
       minHeight: minHeight,
       maxHeight: maxHeight,
     );
@@ -376,7 +385,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
     if (renderBox == null) {
       final bool needsStateUpdate =
           (_bottomInset - currentBottomInset).abs() > 0.5 ||
-              _menuConstraints.maxHeight != newConstraints.maxHeight;
+              _menuConstraints != newConstraints;
 
       if (needsStateUpdate) {
         setState(() {
@@ -406,8 +415,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
     final bool bottomInsetChanged =
         (_bottomInset - currentBottomInset).abs() > 0.5;
 
-    final bool constraintsChanged =
-        _menuConstraints.maxHeight != newConstraints.maxHeight;
+    final bool constraintsChanged = _menuConstraints != newConstraints;
 
     final bool shouldUpdate = _waitingForFirstMeasurement ||
         positionChanged ||
@@ -429,6 +437,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
   void _toggleTranslationMenu() {
     setState(() {
       _showTranslationMenu = !_showTranslationMenu;
+      _menuConstraints = _buildConstraints(_bottomInset);
     });
     _scheduleRecalculate();
   }
@@ -563,16 +572,18 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
                         ],
                         if (_showTranslationMenu) ...[
                           const SizedBox.square(dimension: 10),
-                          AxisFlex(
-                            axis: widget.axis,
-                            children: [
-                              TranslationMenu(
-                                content: widget.annoContent,
-                                decoration: widget.decoration,
-                                axis: widget.axis,
-                                contextText: widget.contextText,
-                              ),
-                            ],
+                          Flexible(
+                            child: AxisFlex(
+                              axis: widget.axis,
+                              children: [
+                                TranslationMenu(
+                                  content: widget.annoContent,
+                                  decoration: widget.decoration,
+                                  axis: widget.axis,
+                                  contextText: widget.contextText,
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                         if (_showSearchMenu) ...[
@@ -600,3 +611,4 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay>
     );
   }
 }
+

@@ -114,14 +114,19 @@ class _TranslationMenuState extends State<TranslationMenu> {
 
   @override
   Widget build(BuildContext context) {
-    // print('Building TranslationMenu');
+    final bool isVertical = widget.axis == Axis.vertical;
+    final bool isAiTranslation = Prefs().translateService == TranslateService.ai;
+    final double panelExtent = isAiTranslation
+        ? (isVertical ? 260 : 320)
+        : (isVertical ? 100 : 150);
+
     return Expanded(
       child: AnimatedSize(
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
         child: Container(
-          height: widget.axis == Axis.vertical ? double.infinity : 150,
-          width: widget.axis == Axis.vertical ? 100 : double.infinity,
+          height: isVertical ? double.infinity : panelExtent,
+          width: isVertical ? panelExtent : double.infinity,
           decoration: widget.decoration,
           padding: const EdgeInsets.all(8),
           child: SingleChildScrollView(
@@ -171,3 +176,4 @@ class _TranslationMenuState extends State<TranslationMenu> {
     );
   }
 }
+
