@@ -45,16 +45,13 @@ jobs:
           def kotlinMirror = { repositories ->
               repositories.maven {
                   url = 'https://maven-central.storage-download.googleapis.com/maven2/'
-                  content { includeGroupByRegex('org[.]jetbrains[.]kotlin([.].*)?') }
+                  content { includeGroupByRegex('org[.]jetbrains[.]kotlinx?([.].*)?') }
               }
           }
           gradle.beforeSettings { settings ->
               kotlinMirror(settings.pluginManagement.repositories)
+              kotlinMirror(settings.dependencyResolutionManagement.repositories)
               settings.pluginManagement.repositories.gradlePluginPortal()
-          }
-          gradle.beforeProject { project ->
-              kotlinMirror(project.buildscript.repositories)
-              kotlinMirror(project.repositories)
           }
           GRADLE
           for attempt in 1 2 3; do
