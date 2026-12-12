@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:anx_reader/dao/database.dart';
 import 'package:anx_reader/enums/sync_direction.dart';
 import 'package:anx_reader/enums/sync_trigger.dart';
@@ -31,7 +29,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-import 'package:iconsx_plus/iconsx_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 WebViewEnvironment? webViewEnvironment;
@@ -132,30 +129,30 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     List<Map<String, dynamic>> navBarItems = [
       {
-        'icon': EvaIcons.book_open,
+        'icon': Icons.auto_stories_outlined,
         'label': L10n.of(context).navBarBookshelf,
         'identifier': 'bookshelf'
       },
       if (Prefs().bottomNavigatorShowStatistics)
         {
-          'icon': Icons.show_chart,
+          'icon': Icons.bar_chart_rounded,
           'label': L10n.of(context).navBarStatistics,
           'identifier': 'statistics'
         },
       if (Prefs().bottomNavigatorShowAI && EnvVar.enableAIFeature)
         {
-          'icon': Icons.auto_awesome,
+          'icon': Icons.auto_awesome_outlined,
           'label': L10n.of(context).navBarAI,
           'identifier': 'ai'
         },
       if (Prefs().bottomNavigatorShowNote)
         {
-          'icon': Icons.note,
+          'icon': Icons.edit_note_rounded,
           'label': L10n.of(context).navBarNotes,
           'identifier': 'notes'
         },
       {
-        'icon': EvaIcons.settings_2,
+        'icon': Icons.settings_outlined,
         'label': L10n.of(context).navBarSettings,
         'identifier': 'settings'
       },
@@ -204,12 +201,78 @@ class _HomePageState extends ConsumerState<HomePage> {
       );
     }).toList();
 
-    List<BottomNavigationBarItem> bottomBarItems = navBarItems.map((item) {
-      return BottomNavigationBarItem(
-        icon: Icon(item['icon'] as IconData),
-        label: item['label'] as String,
+    Widget navigation(int index) {
+      final colors = Theme.of(context).colorScheme;
+      return Material(
+        color: colors.surfaceContainer,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+              border: Border(
+                  top: BorderSide(color: colors.outlineVariant, width: .7))),
+          child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                child: Row(
+                  children: [
+                    for (int i = 0; i < navBarItems.length; ++i)
+                      Expanded(
+                          child: Semantics(
+                        button: true,
+                        selected: i == index,
+                        child: InkWell(
+                          onTap: () => onBottomTap(i, false),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  AnimatedContainer(
+                                    duration: Duration(
+                                        milliseconds:
+                                            Prefs().eInkMode ? 0 : 160),
+                                    width: 46,
+                                    height: 29,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(12),
+                                        color: i == index
+                                            ? colors.primary
+                                                .withValues(alpha: .12)
+                                            : Colors.transparent),
+                                    child: Icon(
+                                        navBarItems[i]['icon'] as IconData,
+                                        size: 23,
+                                        color: i == index
+                                            ? colors.primary
+                                            : colors.onSurfaceVariant),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                          navBarItems[i]['label'] as String,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              height: 1.25,
+                                              fontWeight: i == index
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: i == index
+                                                  ? colors.primary
+                                                  : colors.onSurfaceVariant))),
+                                ]),
+                          ),
+                        ),
+                      )),
+                  ],
+                ),
+              )),
+        ),
       );
-    }).toList();
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -245,7 +308,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                             ),
                           ),
                         ),
-                        groupAlignment: 1,
+                        groupAlignment: -0.8,
+                        scrollable: true,
                         extended: false,
                         selectedIndex: currentIndex,
                         onDestinationSelected: (int index) =>
@@ -266,55 +330,22 @@ class _HomePageState extends ConsumerState<HomePage> {
           if (navBarItems[currentIndex]['identifier'] == 'ai') {
             currentIndex = 0;
           }
+          if (!Prefs().autoHideBottomBar) {
+            return Scaffold(
+              body: pages(currentIndex, constraints, null),
+              bottomNavigationBar: navigation(currentIndex),
+            );
+          }
           return Scaffold(
-            extendBody: true,
             body: BottomBar(
-              width: 330,
+              width: constraints.maxWidth,
               body: (_, controller) =>
                   pages(currentIndex, constraints, controller),
-              hideOnScroll: Prefs().autoHideBottomBar,
+              hideOnScroll: true,
               scrollOpposite: false,
-              curve: Curves.easeIn,
+              curve: Curves.easeInOut,
               barColor: Colors.transparent,
-              iconDecoration: BoxDecoration(
-                color: Prefs().autoHideBottomBar
-                    ? Theme.of(context).colorScheme.primary
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(500),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(32),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
-                  child: Container(
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainer
-                          .withAlpha(123),
-                      borderRadius: BorderRadius.circular(32),
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outline,
-                        width: 0.5,
-                      ),
-                    ),
-                    child: BottomNavigationBar(
-                      selectedFontSize: 12,
-                      enableFeedback: true,
-                      type: BottomNavigationBarType.fixed,
-                      landscapeLayout:
-                          BottomNavigationBarLandscapeLayout.linear,
-                      currentIndex: currentIndex,
-                      onTap: (int index) => onBottomTap(index, false),
-                      items: bottomBarItems,
-                      backgroundColor: Colors.transparent,
-                      elevation: 0,
-                      // height: 64,
-                    ),
-                  ),
-                ),
-              ),
+              child: navigation(currentIndex),
             ),
           );
         }

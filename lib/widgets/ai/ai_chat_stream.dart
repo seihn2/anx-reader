@@ -327,6 +327,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
     }
     _messageController = null;
 
+    if (!mounted || !context.mounted) return;
     ref.read(aiChatProvider.notifier).loadHistoryEntry(entry);
 
     setState(() {
@@ -424,8 +425,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
 
   void _useQuickPrompt(String prompt, {bool sendImmediately = false}) {
     final existing = inputController.text.trim();
-    inputController.text =
-        existing.isEmpty ? prompt : '$prompt $existing';
+    inputController.text = existing.isEmpty ? prompt : '$prompt $existing';
     inputController.selection = TextSelection.collapsed(
       offset: inputController.text.length,
     );
@@ -627,9 +627,11 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
       ),
     );
     Widget inputBox = FilledContainer(
-      padding: const EdgeInsets.all(4),
-      radius: 15,
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+      radius: 20,
       child: SafeArea(
+        top: false,
         child: Column(
           children: [
             Row(
@@ -639,12 +641,20 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                 Expanded(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    reverse: true,
                     child: Row(
                       spacing: 8,
                       children: quickPrompts.map((prompt) {
                         return ActionChip(
-                          // labelPadding: EdgeInsets.all(0),
+                          visualDensity: VisualDensity.compact,
+                          labelPadding: EdgeInsets.zero,
+                          labelStyle: TextStyle(
+                              fontSize: 13,
+                              color: Theme.of(context).colorScheme.primary),
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: .08),
+                          side: BorderSide.none,
                           label: Text(prompt['label']!),
                           onPressed: () => _useQuickPrompt(prompt['prompt']!),
                         );
@@ -662,7 +672,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                 hintText: L10n.of(context).aiHintInputPlaceholder,
                 border: InputBorder.none,
               ),
-              maxLines: 5,
+              maxLines: MediaQuery.sizeOf(context).height < 500 ? 2 : 5,
               minLines: 1,
               textInputAction: TextInputAction.send,
               onSubmitted: (_) => _sendMessage(),
@@ -700,8 +710,12 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: Icon(_isStreaming ? Icons.stop : Icons.send, size: 18),
+                IconButton.filled(
+                  icon: Icon(
+                      _isStreaming
+                          ? Icons.stop_rounded
+                          : Icons.arrow_upward_rounded,
+                      size: 20),
                   onPressed: _isStreaming ? _cancelStreaming : _sendMessage,
                 ),
               ],
@@ -712,84 +726,61 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
     );
 
     Widget buildEmptyState() {
-      final theme = Theme.of(context);
-
-      Widget buildQuickChipColumn() {
-        if (widget.quickPromptChips.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        final chips = <Widget>[];
-        for (var i = 0; i < widget.quickPromptChips.length; i++) {
-          final chip = widget.quickPromptChips[i];
-          chips.add(
-            Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : 8.0),
-              child: GestureDetector(
-                onLongPress: () =>
-                    _useQuickPrompt(chip.prompt, sendImmediately: true),
-                child: ActionChip(
-                  avatar: Icon(chip.icon, size: 18),
-                  label: Text(chip.label),
-                  onPressed: () => _useQuickPrompt(chip.prompt),
+      final colors = Theme.of(context).colorScheme;
+      final prompts = <(IconData, String, String)>[
+        if (widget.quickPromptChips.isNotEmpty)
+          for (final chip in widget.quickPromptChips)
+            (chip.icon, chip.label, chip.prompt)
+        else
+          for (final prompt in _suggestedPrompts)
+            (Icons.chat_bubble_outline_rounded, prompt, prompt),
+      ];
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+            shrinkWrap: true,
+            children: [
+              Center(
+                  child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.asset('assets/icon/lingoshelf.png',
+                    width: 52, height: 52, cacheWidth: 156),
+              )),
+              const SizedBox(height: 14),
+              Text(L10n.of(context).tryAQuickPrompt,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w600,
+                      color: colors.onSurface)),
+              const SizedBox(height: 20),
+              for (final prompt in prompts)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: Material(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: colors.outlineVariant, width: .7),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    color: colors.surfaceContainer,
+                    child: ListTile(
+                      leading: Icon(prompt.$1, color: colors.primary, size: 21),
+                      title: Text(prompt.$2,
+                          style: const TextStyle(fontSize: 15, height: 1.35)),
+                      trailing: Icon(Icons.north_east_rounded,
+                          size: 16, color: colors.onSurfaceVariant),
+                      onTap: () => _useQuickPrompt(prompt.$3),
+                      onLongPress: () =>
+                          _useQuickPrompt(prompt.$3, sendImmediately: true),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          );
-        }
-
-        return Positioned(
-          right: 16,
-          bottom: 16,
-          child: SizedBox(
-            height: MediaQuery.of(context).size.height * 0.3,
-            child: SingleChildScrollView(
-              // scrollDirection: Axis.horizontal,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: chips,
-              ),
-            ),
+            ],
           ),
-        );
-      }
-
-      return Stack(
-        children: [
-          if (widget.quickPromptChips.isEmpty)
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    L10n.of(context).tryAQuickPrompt,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _suggestedPrompts
-                        .map(
-                          (prompt) => GestureDetector(
-                            onLongPress: () => _useQuickPrompt(
-                              prompt,
-                              sendImmediately: true,
-                            ),
-                            child: ActionChip(
-                              label: Text(prompt),
-                              onPressed: () => _useQuickPrompt(prompt),
-                            ),
-                          ),
-                        )
-                        .toList(growable: false),
-                  ),
-                ],
-              ),
-            ),
-          buildQuickChipColumn(),
-        ],
+        ),
       );
     }
 
@@ -799,13 +790,13 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
       appBar: AppBar(
         title: Text(L10n.of(context).aiChat),
         leading: IconButton(
-          icon: const Icon(Icons.insert_drive_file),
+          icon: const Icon(Icons.history_rounded),
           tooltip: L10n.of(context).history,
           onPressed: () => _scaffoldKey.currentState?.openDrawer(),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.edit_document),
+            icon: const Icon(Icons.edit_square),
             onPressed: _clearMessage,
           ),
           Builder(
@@ -856,7 +847,11 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                                 Center(child: Text('error: $error')),
                           ),
                 ),
-                inputBox,
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * .48),
+                  child: SingleChildScrollView(reverse: true, child: inputBox),
+                ),
               ],
             ),
     );
@@ -957,14 +952,12 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: isUser
-                    ? Theme.of(context).colorScheme.surfaceContainer
-                    : Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.only(
-                  topLeft: isUser ? const Radius.circular(12) : Radius.zero,
-                  topRight: isUser ? Radius.zero : const Radius.circular(12),
-                  bottomLeft: isUser ? Radius.zero : const Radius.circular(12),
-                  bottomRight: isUser ? const Radius.circular(12) : Radius.zero,
-                ),
+                    ? Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: .10)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(17),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1261,4 +1254,3 @@ class _CollapsibleTextState extends State<_CollapsibleText> {
     );
   }
 }
-

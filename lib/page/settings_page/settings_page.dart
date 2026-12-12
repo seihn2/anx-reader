@@ -1,5 +1,4 @@
 import 'package:anx_reader/widgets/settings/settings_title.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class SettingsPageBuilder extends StatelessWidget {
@@ -61,25 +60,9 @@ class SettingsPageBody extends StatefulWidget {
 class _SettingsPageBodyState extends State<SettingsPageBody> {
   @override
   Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      child: NestedScrollView(
-        headerSliverBuilder: (BuildContext context, bool innerBoxIsScrolled) {
-          return widget.isMobile
-              ? <Widget>[
-                  CupertinoSliverNavigationBar(
-                    largeTitle: Text(widget.title),
-                    backgroundColor:
-                        Theme.of(context).appBarTheme.backgroundColor,
-                  )
-                ]
-              : <Widget>[];
-        },
-        body: MediaQuery.removePadding(
-          removeTop: true,
-          context: context,
-          child: widget.sections,
-        ),
-      ),
+    return Scaffold(
+      appBar: widget.isMobile ? AppBar(title: Text(widget.title)) : null,
+      body: SafeArea(top: false, child: widget.sections),
     );
   }
 }

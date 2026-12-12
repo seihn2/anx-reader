@@ -1,4 +1,6 @@
 {
+  "shelfAll": "すべて",
+  "shelfImport": "本を追加",
   "@@locale": "ja",
   "appName": "LingoShelf",
   "appAbout": "LingoShelfについて",
@@ -893,4 +895,3 @@
    "aiModelOrSelectBelow": "またはリストから選択：",
    "aiChatFontSize": "フォントサイズ"
 }
-

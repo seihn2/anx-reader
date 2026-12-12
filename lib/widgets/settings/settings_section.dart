@@ -36,20 +36,22 @@ class SettingsSection extends AbstractSettingsSection {
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.only(
-            top: 24 * scaleFactor,
-            bottom: 10 * scaleFactor,
+            top: 36 * scaleFactor,
+            bottom: 16 * scaleFactor,
             start: 24,
             end: 24,
           ),
           child: DefaultTextStyle(
             style: TextStyle(
-              color: Theme.of(context).primaryColor,
+              color: Theme.of(context).colorScheme.primary,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
             ),
             child: title!,
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           child: FilledContainer(
             padding: EdgeInsetsGeometry.zero,
             child: tileList,

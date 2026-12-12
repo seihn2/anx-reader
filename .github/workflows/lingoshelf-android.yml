@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Check EPUB spine locators
+        run: node --test test/epub_spine_test.mjs
       - id: flutter
         run: echo "version=$(tr -d '[:space:]' < .github/flutter-version)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
@@ -55,7 +57,7 @@ jobs:
           }
           GRADLE
           for attempt in 1 2 3; do
-            if flutter build apk --release --no-pub --build-name=1.15.0 --build-number=6353 2>&1 | tee "$RUNNER_TEMP/flutter-apk.log"; then
+            if flutter build apk --release --no-pub --build-name=1.15.0 --build-number=6354 2>&1 | tee "$RUNNER_TEMP/flutter-apk.log"; then
               exit 0
             fi
             if [ "$attempt" = 3 ] || ! grep -Eiq 'status code (429|502|503|504)|connection reset|read timed out' "$RUNNER_TEMP/flutter-apk.log"; then

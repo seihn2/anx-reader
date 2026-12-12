@@ -1,3 +1,7 @@
+import 'package:anx_reader/page/settings_page/settings_page.dart';
+import 'package:anx_reader/page/settings_page/ai.dart';
+import 'package:anx_reader/page/settings_page/translate.dart';
+import 'package:anx_reader/widgets/common/shelf_design.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/page/iap_page.dart';
 import 'package:anx_reader/page/settings_page/more_settings_page.dart';
@@ -26,61 +30,71 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       widget.controller ?? ScrollController();
   @override
   Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final colors = Theme.of(context).colorScheme;
+
+    Widget link(IconData icon, String title, Widget page) => ListTile(
+          leading: Icon(icon, color: colors.primary, size: 22),
+          title: Text(title),
+          trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => page)),
+        );
+
     return Scaffold(
-      body: SingleChildScrollView(
-        controller: _scrollController,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 80),
-          child: Column(
-            children: [
-              GestureDetector(
-                onTap: () {},
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 60, 0, 20),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Container(
-                      constraints: const BoxConstraints(maxWidth: 500),
-                      child: Text(
-                        L10n.of(context).appName,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          controller: _scrollController,
+          padding: const EdgeInsets.only(bottom: 96),
+          children: [
+            ShelfHeading(l10n.navBarSettings,
+                trailing: InkWell(
+                  onTap: openAboutDialog,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    ClipRRect(
+                        borderRadius: BorderRadius.circular(7),
+                        child: Image.asset('assets/icon/lingoshelf.png',
+                            width: 23, height: 23, cacheWidth: 92)),
+                    const SizedBox(width: 7),
+                    Text(l10n.appName,
                         style: TextStyle(
-                          fontSize: 130,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const Divider(),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 8, 10, 8),
-                child: ChangeThemeMode(),
-              ),
-              const Divider(),
+                            color: colors.primary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15)),
+                  ]),
+                )),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(18, 0, 18, 19),
+              child: ChangeThemeMode(),
+            ),
+            ShelfGroup(children: [
+              link(
+                  Icons.translate_rounded,
+                  l10n.settingsTranslate,
+                  SettingsPageBody(
+                      title: l10n.settingsTranslate,
+                      isMobile: true,
+                      sections: const TranslateSetting())),
+              if (EnvVar.enableAIFeature)
+                link(
+                    Icons.auto_awesome_outlined,
+                    l10n.settingsAi,
+                    SettingsPageBody(
+                        title: l10n.settingsAi,
+                        isMobile: true,
+                        sections: const AISettings())),
+              link(Icons.menu_book_outlined, l10n.dictionarySettings,
+                  const OfflineDictionariesPage()),
+              link(Icons.bookmarks_outlined, l10n.vocabularyBook,
+                  const VocabularyPage()),
+            ]),
+            ShelfGroup(children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: webdavSwitch(context, setState, ref),
-              ),
-              const Divider(),
+                  padding: const EdgeInsetsDirectional.only(start: 8),
+                  child: webdavSwitch(context, setState, ref)),
               const MoreSettings(),
-              ListTile(
-                leading: const Icon(Icons.menu_book_outlined),
-                title: Text(L10n.of(context).dictionarySettings),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const OfflineDictionariesPage()),
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.bookmarks_outlined),
-                title: Text(L10n.of(context).vocabularyBook),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const VocabularyPage()),
-                ),
-              ),
+              const About(),
               if (EnvVar.enableInAppPurchase)
                 ListTile(
                   title: Text(L10n.of(context).iapPageTitle),
@@ -96,9 +110,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             builder: (context) => const IAPPage()));
                   },
                 ),
-              const About(),
-            ],
-          ),
+            ]),
+          ],
         ),
       ),
     );

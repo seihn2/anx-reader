@@ -714,7 +714,8 @@ class ReadingPageState extends ConsumerState<ReadingPage>
   Widget build(BuildContext context) {
     var aiButton = IconButton(
       tooltip: L10n.of(context).aiChat,
-      icon: const Icon(Icons.auto_awesome),
+      icon: Icon(Icons.auto_awesome_outlined,
+          color: Theme.of(context).colorScheme.primary),
       onPressed: () async {
         // Determine if should show as split based on display mode
         final displayMode = Prefs().aiChatDisplayMode;
@@ -764,7 +765,13 @@ class ReadingPageState extends ConsumerState<ReadingPage>
             Column(
               children: [
                 AppBar(
-                  title: Text(_book.title, overflow: TextOverflow.ellipsis),
+                  backgroundColor:
+                      Theme.of(context).colorScheme.surfaceContainer,
+                  titleSpacing: 0,
+                  title: Text(_book.title,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w600)),
                   leading: IconButton(
                     icon: const Icon(Icons.arrow_back),
                     onPressed: () {
@@ -786,9 +793,11 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                             await Clipboard.setData(
                                 ClipboardData(text: content!));
                           }
+                          if (!context.mounted) return;
                           AnxToast.show(L10n.of(context)
                               .readingPageCopiedCharacters(len));
                         } catch (e) {
+                          if (!context.mounted) return;
                           AnxToast.show(
                               L10n.of(context).readingPageErrorCopyingContent);
                         }
@@ -824,6 +833,11 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                 ),
                 const Spacer(),
                 BottomSheet(
+                  backgroundColor:
+                      Theme.of(context).colorScheme.surfaceContainer,
+                  shape: const RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.vertical(top: Radius.circular(23))),
                   onClosing: () {},
                   enableDrag: false,
                   builder: (context) => SafeArea(
@@ -841,33 +855,71 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                                   Expanded(
                                     child: _currentPage,
                                   ),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceAround,
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(Icons.toc),
-                                      onPressed: tocHandler,
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(EvaIcons.edit),
-                                      onPressed: noteHandler,
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.data_usage),
-                                      onPressed: progressHandler,
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.color_lens),
-                                      onPressed: () {
-                                        styleHandler(setState);
-                                      },
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(EvaIcons.headphones),
-                                      onPressed: ttsHandler,
-                                    ),
-                                  ],
+                                if (hasContent) const Divider(height: 1),
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(10, 10, 10, 8),
+                                  child: Row(
+                                    children: [
+                                      for (final action
+                                          in <(IconData, String, VoidCallback)>[
+                                        (
+                                          Icons.format_list_bulleted_rounded,
+                                          L10n.of(context).readingContents,
+                                          tocHandler
+                                        ),
+                                        (
+                                          Icons.edit_note_rounded,
+                                          L10n.of(context).navBarNotes,
+                                          noteHandler
+                                        ),
+                                        (
+                                          Icons.timelapse_rounded,
+                                          L10n.of(context).bookshelfProgress,
+                                          progressHandler
+                                        ),
+                                        (
+                                          Icons.text_fields_rounded,
+                                          L10n.of(context).readingPageStyle,
+                                          () => styleHandler(setState)
+                                        ),
+                                        (
+                                          Icons.headphones_rounded,
+                                          L10n.of(context).settingsNarrate,
+                                          ttsHandler
+                                        ),
+                                      ])
+                                        Expanded(
+                                            child: InkWell(
+                                          onTap: action.$3,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 4, vertical: 5),
+                                            child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(action.$1,
+                                                      size: 23,
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .primary),
+                                                  const SizedBox(height: 4),
+                                                  FittedBox(
+                                                      fit: BoxFit.scaleDown,
+                                                      child: Text(action.$2,
+                                                          maxLines: 1,
+                                                          style: const TextStyle(
+                                                              fontSize: 12,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w500))),
+                                                ]),
+                                          ),
+                                        )),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
@@ -1070,4 +1122,3 @@ class ReadingPageState extends ConsumerState<ReadingPage>
     );
   }
 }
-

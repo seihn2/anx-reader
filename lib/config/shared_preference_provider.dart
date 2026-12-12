@@ -172,7 +172,7 @@ class Prefs extends ChangeNotifier {
   }
 
   Color get themeColor {
-    int colorValue = prefs.getInt('themeColor') ?? Colors.blue.value;
+    int colorValue = prefs.getInt('themeColor') ?? 0xFF7050CA;
     return Color(colorValue);
   }
 
@@ -1148,7 +1148,7 @@ class Prefs extends ChangeNotifier {
   }
 
   double get bookCoverWidth {
-    return prefs.getDouble('bookCoverWidth') ?? 120;
+    return prefs.getDouble('bookCoverWidth') ?? 148;
   }
 
   set bookshelfFolderStyle(BookshelfFolderStyle style) {

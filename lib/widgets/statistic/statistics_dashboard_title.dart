@@ -45,8 +45,11 @@ class _StatisticDashboardTitleState
 
     return Row(
       children: [
-        TotalReadTime(),
-        const Spacer(),
+        const Expanded(
+            child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child:
+                    FittedBox(fit: BoxFit.scaleDown, child: TotalReadTime()))),
         if (tilesState.isEditing)
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -225,13 +228,13 @@ class TotalReadTime extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     TextStyle textStyle = const TextStyle(
-      fontSize: 30,
+      fontSize: 28,
       fontWeight: FontWeight.bold,
     );
 
     TextStyle digitStyle = const TextStyle(
-      fontSize: 24,
-      fontWeight: FontWeight.bold,
+      fontSize: 16,
+      fontWeight: FontWeight.w500,
     );
 
     return AsyncSkeletonWrapper<int>(
@@ -262,8 +265,8 @@ class TotalReadTime extends ConsumerWidget {
               Text(
                 '${Prefs().beginDate.toString().substring(0, 10)} ${L10n.of(context).statisticToPresent}',
                 style: TextStyle(
-                  fontSize: 16,
-                  color: Colors.grey[600],
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               )
             ],

@@ -15,11 +15,22 @@ Widget settingsTitle({
 }) {
   BuildContext context = navigatorKey.currentContext!;
   return ListTile(
-    leading: icon,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 3),
+    leading: Container(
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: .09),
+          borderRadius: BorderRadius.circular(12)),
+      child: IconTheme(
+          data: IconThemeData(
+              size: 21, color: Theme.of(context).colorScheme.primary),
+          child: icon),
+    ),
     title: Text(title),
     trailing: const Icon(Icons.chevron_right),
     selected: !isMobile && selectedIndex == id,
-    subtitle: Text(subtitle.join(' • ')),
+    subtitle: Text(subtitle.join(' · '),
+        maxLines: 2, overflow: TextOverflow.ellipsis),
     onTap: () {
       if (!isMobile) {
         setDetail(subPage, id);

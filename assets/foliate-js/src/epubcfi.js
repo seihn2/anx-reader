@@ -271,7 +271,9 @@ const partsToNode = (node, parts, filter) => {
 const nodeToParts = (node, offset, filter) => {
     const { id } = node
     let parentNode = node.parentNode
-    while (filter(parentNode) === NodeFilter.FILTER_SKIP) parentNode = parentNode.parentNode
+    // The package spine calls fromElements without a reading-document filter.
+    while (parentNode && filter?.(parentNode) === NodeFilter.FILTER_SKIP)
+        parentNode = parentNode.parentNode
     const indexed = indexChildNodes(parentNode, filter)
     const index = indexed.findIndex(x =>
         Array.isArray(x) ? x.some(x => x === node) : x === node)

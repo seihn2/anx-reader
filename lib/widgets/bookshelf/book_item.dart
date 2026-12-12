@@ -68,10 +68,9 @@ class BookItem extends ConsumerWidget {
                   boxShadow: [
                     if (!Prefs().eInkMode)
                       BoxShadow(
-                        color: Colors.grey.withAlpha(100),
-                        spreadRadius: 5,
-                        blurRadius: 10,
-                        offset: const Offset(0, 2),
+                        color: const Color(0x2421193B),
+                        blurRadius: 12,
+                        offset: const Offset(0, 5),
                       ),
                   ],
                 ),
@@ -85,57 +84,49 @@ class BookItem extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 10),
           SizedBox(
-            height: 55,
-            child: Column(
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        book.title,
+              height: MediaQuery.textScalerOf(context).scale(14) * 2.6,
+              child:
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                    child: Text(book.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                    if (Prefs().webdavStatus)
-                      SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: BookSyncStatusIcon(
-                          syncStatus: bookSyncStatus,
-                        ),
-                      ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        book.author,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w300,
-                            fontSize: 9,
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                    Text(
-                      '${(book.readingPercentage * 100).toStringAsFixed(0)}%',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w300,
-                          fontSize: 9,
-                          overflow: TextOverflow.ellipsis),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3))),
+                if (Prefs().webdavStatus)
+                  SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: BookSyncStatusIcon(syncStatus: bookSyncStatus)),
+              ])),
+          const SizedBox(height: 4),
+          Row(children: [
+            Expanded(
+                child: Text(book.author,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 12,
+                        height: 1.25,
+                        color:
+                            Theme.of(context).colorScheme.onSurfaceVariant))),
+            if (book.readingPercentage > 0)
+              Text('${(book.readingPercentage * 100).toStringAsFixed(0)}%',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.primary)),
+          ]),
+          const SizedBox(height: 7),
+          LinearProgressIndicator(
+            value: book.readingPercentage.clamp(0.0, 1.0).toDouble(),
+            borderRadius: BorderRadius.circular(4),
+            minHeight: 3,
+            backgroundColor: Theme.of(context).colorScheme.outlineVariant,
           ),
         ],
       ),

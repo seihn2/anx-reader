@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/models/book.dart';
@@ -19,12 +18,6 @@ class BookCover extends StatelessWidget {
   final double? width;
   final double? radius;
 
-  // Calculate text color based on background brightness
-  Color _getContrastColor(Color backgroundColor) {
-    final brightness = ThemeData.estimateBrightnessForColor(backgroundColor);
-    return brightness == Brightness.dark ? Colors.white : Colors.black;
-  }
-
   @override
   Widget build(BuildContext context) {
     final double effectiveRadius = radius ?? 8;
@@ -43,83 +36,62 @@ class BookCover extends StatelessWidget {
         ),
       );
     } else {
-      // Default cover with responsive text and icon
-      child = LayoutBuilder(
-        builder: (context, constraints) {
-          final coverWidth = constraints.maxWidth;
-
-          // Calculate responsive sizes based on width
-          final titleFontSize = coverWidth * 0.12;
-          final authorFontSize = coverWidth * 0.08;
-          final iconSize = coverWidth * 0.8;
-          final padding = coverWidth * 0.08;
-
-          final backgroundColor = Colors
-              .primaries[book.title.hashCode % Colors.primaries.length]
-              .shade200;
-          final textColor = _getContrastColor(backgroundColor);
-
-          final showTitle = Prefs().showBookTitleOnDefaultCover;
-          final showAuthor = Prefs().showAuthorOnDefaultCover;
-
-          return Container(
-            color: backgroundColor,
-            child: Stack(
-              children: [
-                // Text content (title at top, author at bottom)
-                if (showTitle || showAuthor)
-                  Padding(
-                    padding: EdgeInsets.all(padding),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Title at top
-                        if (showTitle)
-                          Text(
-                            book.title,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: titleFontSize,
-                              fontWeight: FontWeight.bold,
-                              color: textColor,
-                              height: 1.2,
-                            ),
-                          ),
-                        const Spacer(),
-                        // Author at bottom
-                        if (showAuthor)
-                          Text(
-                            book.author,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: authorFontSize,
-                              fontWeight: FontWeight.w300,
-                              color: textColor,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                // Icon at bottom right corner with rotation
-                Positioned(
-                  right: -padding * 0.8,
-                  bottom: -padding * 0.5,
-                  child: Transform.rotate(
-                    angle: 15 * math.pi / 180, // 15 degrees in radians
-                    child: Icon(
-                      Icons.book,
-                      size: iconSize,
-                      color: textColor.withValues(alpha: 0.1),
-                    ),
-                  ),
-                ),
-              ],
+      const inks = [
+        Color(0xFF393062),
+        Color(0xFF24494A),
+        Color(0xFF733E43),
+        Color(0xFF3F5076),
+        Color(0xFF755335),
+        Color(0xFF4A3962),
+      ];
+      final ink = Prefs().eInkMode
+          ? Colors.black
+          : inks[book.title.hashCode % inks.length];
+      child = LayoutBuilder(builder: (context, bounds) {
+        final w = bounds.maxWidth;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+              gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color.lerp(ink, Colors.white, .15)!, ink],
+          )),
+          child: CustomPaint(
+            painter: const _CoverLines(),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(w * .135, w * .15, w * .1, w * .1),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (Prefs().showBookTitleOnDefaultCover)
+                      Expanded(
+                          flex: 3,
+                          child: Text(book.title,
+                              textScaler: TextScaler.noScaling,
+                              maxLines: 4,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontFamily: 'serif',
+                                  fontSize: w * .136,
+                                  height: 1.13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white))),
+                    const Spacer(),
+                    if (Prefs().showAuthorOnDefaultCover &&
+                        bounds.maxHeight > w * .65)
+                      Text(book.author,
+                          maxLines: 1,
+                          textScaler: TextScaler.noScaling,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: w * .078,
+                              letterSpacing: w * .005,
+                              color: Colors.white)),
+                  ]),
             ),
-          );
-        },
-      );
+          ),
+        );
+      });
     }
 
     final RoundedSuperellipseBorder borderShape = RoundedSuperellipseBorder(
@@ -145,4 +117,38 @@ class BookCover extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CoverLines extends CustomPainter {
+  const _CoverLines();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final paint = Paint()..color = const Color(0x35FFFFFF);
+    canvas.drawCircle(Offset(w * .72, h * .53), w * .093,
+        paint..color = const Color(0xF5FFE7BC));
+    paint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .005
+      ..color = const Color(0x60FFFFFF);
+    for (int i = 0; i < 13; ++i) {
+      final y = h * (.52 + i * .016);
+      canvas.drawPath(
+          Path()
+            ..moveTo(0, y)
+            ..cubicTo(w * .39, y - h * .06, w * .51, y + h * .22, w,
+                y + h * (.065 - .007 * i)),
+          paint);
+    }
+    paint
+      ..style = PaintingStyle.fill
+      ..color = const Color(0x24000000);
+    canvas.drawRect(Rect.fromLTWH(w * .047, 0, w * .018, h), paint);
+    canvas.drawRect(Rect.fromLTWH(w * .064, 0, w * .009, h),
+        paint..color = const Color(0x33FFFFFF));
+  }
+
+  @override
+  bool shouldRepaint(_CoverLines oldDelegate) => false;
 }

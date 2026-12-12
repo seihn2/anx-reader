@@ -1,3 +1,4 @@
+import 'package:anx_reader/widgets/common/shelf_design.dart';
 import 'package:anx_reader/dao/book.dart';
 import 'package:anx_reader/dao/reading_time.dart';
 import 'package:anx_reader/enums/chart_mode.dart';
@@ -40,6 +41,7 @@ class _StatisticPageState extends State<StatisticPage> {
     final numberOfBook = await readingTimeDao.selectTotalNumberOfBook();
     final numberOfDate = await readingTimeDao.selectTotalNumberOfDate();
     final numberOfNotes = await readingTimeDao.selectTotalNumberOfNotes();
+    if (!mounted) return;
     setState(() {
       totalNumberOfBook = numberOfBook;
       totalNumberOfDate = numberOfDate;
@@ -65,7 +67,11 @@ class _StatisticPageState extends State<StatisticPage> {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Column(
             children: [
-              StatisticsDashboardTitle(),
+              if (MediaQuery.sizeOf(context).height > 480)
+                ShelfHeading(L10n.of(context).navBarStatistics),
+              const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  child: StatisticsDashboardTitle()),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -132,8 +138,7 @@ class DateBooks extends ConsumerStatefulWidget {
 
 class _DateBooksState extends ConsumerState<DateBooks> {
   final TextStyle titleStyle = const TextStyle(
-    fontSize: 30,
-    fontFamily: 'SourceHanSerif',
+    fontSize: 22,
     fontWeight: FontWeight.bold,
     overflow: TextOverflow.ellipsis,
   );
@@ -296,7 +301,6 @@ class BookStatisticItem extends StatelessWidget {
   final int readingTime;
   final TextStyle bookTitleStyle = const TextStyle(
     fontSize: 20,
-    fontFamily: 'SourceHanSerif',
     fontWeight: FontWeight.bold,
     overflow: TextOverflow.ellipsis,
   );

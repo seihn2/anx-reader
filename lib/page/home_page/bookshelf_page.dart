@@ -105,6 +105,7 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
       fileList = files.map((file) => File(file.path!)).toList();
     }
 
+    if (!mounted) return;
     importBookList(fileList, context, ref);
   }
 
@@ -118,12 +119,10 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
     Widget buildFilterBar() {
       final statusChips = [
         _StatusChip(
-          label: L10n.of(context).bookshelfFilterFinished,
-          selected: statusFilter == ReadingStatusFilter.finished,
+          label: L10n.of(context).shelfAll,
+          selected: statusFilter == ReadingStatusFilter.none,
           onTap: () {
-            ref
-                .read(readingStatusFilterNotifierProvider.notifier)
-                .toggle(ReadingStatusFilter.finished);
+            ref.read(readingStatusFilterNotifierProvider.notifier).clear();
             ref.read(bookListProvider.notifier).refresh();
           },
         ),
@@ -144,6 +143,16 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
             ref
                 .read(readingStatusFilterNotifierProvider.notifier)
                 .toggle(ReadingStatusFilter.notStarted);
+            ref.read(bookListProvider.notifier).refresh();
+          },
+        ),
+        _StatusChip(
+          label: L10n.of(context).bookshelfFilterFinished,
+          selected: statusFilter == ReadingStatusFilter.finished,
+          onTap: () {
+            ref
+                .read(readingStatusFilterNotifierProvider.notifier)
+                .toggle(ReadingStatusFilter.finished);
             ref.read(bookListProvider.notifier).refresh();
           },
         ),
@@ -347,11 +356,11 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
       );
 
       return Container(
-        height: 40,
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 5),
+        height:
+            max(49.0, MediaQuery.textScalerOf(context).scale(14) * 1.3 + 24),
+        padding: const EdgeInsets.fromLTRB(10, 0, 8, 4),
         child: Row(
           children: [
-            const SizedBox(width: 8),
             Expanded(
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -365,10 +374,74 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
             ),
             IconButton(
               key: _tagButtonKey,
-              icon: const Icon(EvaIcons.pricetags_outline, size: 22),
+              visualDensity: VisualDensity.compact,
+              icon: Badge(
+                  isLabelVisible: selectedTags.isNotEmpty,
+                  child: const Icon(Icons.sell_outlined, size: 20)),
               tooltip: L10n.of(context).bookshelfFilterTagsTooltip,
               onPressed: showTagMenu,
             ),
+            IconButton(
+                icon: const Icon(Icons.tune_rounded, size: 21),
+                tooltip: L10n.of(context).bookshelfSort,
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  showMenu(
+                    context: context,
+                    position: RelativeRect.fromLTRB(
+                      MediaQuery.of(context).size.width,
+                      MediaQuery.of(context).padding.top + kToolbarHeight + 48,
+                      0.0,
+                      0.0,
+                    ),
+                    items: [
+                      for (var sortField in SortFieldEnum.values)
+                        PopupMenuItem(
+                            child: Text(
+                              sortField.getL10n(context),
+                              style: TextStyle(
+                                color: sortField == Prefs().sortField
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Theme.of(context).colorScheme.onSurface,
+                              ),
+                            ),
+                            onTap: () {
+                              Prefs().sortField = sortField;
+                              ref.read(bookListProvider.notifier).refresh();
+                            }),
+                      PopupMenuItem(
+                        enabled: false,
+                        child: StatefulBuilder(builder: (_, setState) {
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: AnxSegmentedButton<SortOrderEnum>(
+                                  onSelectionChanged: (value) {
+                                    Prefs().sortOrder = value.first;
+                                    ref
+                                        .read(bookListProvider.notifier)
+                                        .refresh();
+                                    setState(() {});
+                                  },
+                                  segments: SortOrderEnum.values
+                                      .map(
+                                        (e) => SegmentButtonItem(
+                                          value: e,
+                                          label: e.getL10n(
+                                              navigatorKey.currentContext!),
+                                        ),
+                                      )
+                                      .toList(),
+                                  selected: {Prefs().sortOrder},
+                                ),
+                              ),
+                            ],
+                          );
+                        }),
+                      )
+                    ],
+                  );
+                }),
           ],
         ),
       );
@@ -392,7 +465,32 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
               }
             }
             return books.isEmpty
-                ? const Center(child: BookshelfTips())
+                ? BookshelfTips(
+                    action: FilledButton.icon(
+                    onPressed: statusFilter == ReadingStatusFilter.none &&
+                            selectedTags.isEmpty
+                        ? _importBook
+                        : () {
+                            ref
+                                .read(readingStatusFilterNotifierProvider
+                                    .notifier)
+                                .clear();
+                            for (final id in selectedTags.toList()) {
+                              ref
+                                  .read(tagSelectionProvider.notifier)
+                                  .toggle(id);
+                            }
+                            ref.read(bookListProvider.notifier).refresh();
+                          },
+                    icon: Icon(statusFilter == ReadingStatusFilter.none &&
+                            selectedTags.isEmpty
+                        ? Icons.add_rounded
+                        : Icons.filter_alt_off_outlined),
+                    label: Text(statusFilter == ReadingStatusFilter.none &&
+                            selectedTags.isEmpty
+                        ? L10n.of(context).shelfImport
+                        : L10n.of(context).shelfAll),
+                  ))
                 : ReorderableBuilder(
                     // lock all index of books
                     lockedIndices: lockedIndices,
@@ -442,26 +540,34 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
                     ],
                     builder: (children) {
                       return LayoutBuilder(builder: (context, constraints) {
+                        final columns = max(
+                            1, constraints.maxWidth ~/ Prefs().bookCoverWidth);
+                        final width =
+                            (constraints.maxWidth - 40 - (columns - 1) * 20) /
+                                columns;
+                        final meta =
+                            MediaQuery.textScalerOf(context).scale(13) * 3.9 +
+                                21;
                         return Column(
                           children: [
-                            HintBanner(
-                                icon: const Icon(Icons.copy),
-                                hintKey: HintKey.dragAndDropToCreateFolder,
-                                margin: EdgeInsets.fromLTRB(20, 0, 20, 5),
-                                child: Text(L10n.of(context)
-                                    .dragAndDropToCreateFolderHint)),
+                            if (books.length > 1 && constraints.maxHeight > 310)
+                              HintBanner(
+                                  icon: const Icon(Icons.copy),
+                                  hintKey: HintKey.dragAndDropToCreateFolder,
+                                  margin: EdgeInsets.fromLTRB(20, 0, 20, 5),
+                                  child: Text(L10n.of(context)
+                                      .dragAndDropToCreateFolderHint)),
                             Expanded(
                               child: GridView(
                                 key: _gridViewKey,
                                 controller: _scrollController,
-                                padding:
-                                    const EdgeInsets.fromLTRB(20, 12, 20, 80),
+                                padding: EdgeInsets.fromLTRB(20, 16, 20,
+                                    Prefs().autoHideBottomBar ? 110 : 24),
                                 gridDelegate:
                                     SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: constraints.maxWidth ~/
-                                      Prefs().bookCoverWidth,
-                                  childAspectRatio: 1 / 2.1,
-                                  mainAxisSpacing: 30,
+                                  crossAxisCount: columns,
+                                  mainAxisExtent: width * 1.42 + meta,
+                                  mainAxisSpacing: 18,
                                   crossAxisSpacing: 20,
                                 ),
                                 children: children,
@@ -489,6 +595,7 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
                   fileName: file.name,
                 ));
               }
+              if (!context.mounted) return;
               importBookList(files, context, ref);
               setState(() {
                 _dragging = false;
@@ -535,123 +642,52 @@ class BookshelfPageState extends ConsumerState<BookshelfPage>
       ],
     );
 
-    PreferredSizeWidget appBar = AppBar(
-      forceMaterialTransparency: true,
-      title: Container(
-          height: 34,
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: InkWell(
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const SearchPage(),
-                ),
-              );
-            },
-            child: FilledContainer(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              color: Theme.of(context).colorScheme.surface.withAlpha(80),
-              child: Row(
-                children: [
-                  const Icon(Icons.search, color: Colors.grey),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(L10n.of(context).searchBooksOrNotes,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(color: Theme.of(context).hintColor),
-                        overflow: TextOverflow.ellipsis),
-                  )
-                ],
-              ),
+    final colors = Theme.of(context).colorScheme;
+    final l10n = L10n.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 64,
+        titleSpacing: 18,
+        title: Row(children: [
+          ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: Image.asset('assets/icon/lingoshelf.png',
+                  width: 32, height: 32, cacheWidth: 128)),
+          const SizedBox(width: 10),
+          Flexible(
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(l10n.appName,
+                      maxLines: 1,
+                      style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -.8,
+                          color: colors.onSurface)))),
+        ]),
+        actions: [
+          IconButton(
+            tooltip: l10n.searchBooksOrNotes,
+            icon: const Icon(Icons.search_rounded),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const SearchPage())),
+          ),
+          const SyncButton(),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 4, end: 14),
+            child: IconButton.filled(
+              tooltip: l10n.shelfImport,
+              icon: const Icon(Icons.add_rounded),
+              style: IconButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13))),
+              onPressed: _importBook,
             ),
-          )),
-      actions: [
-        const SyncButton(),
-        IconButton(
-          icon: const Icon(Icons.add),
-          onPressed: _importBook,
-        ),
-        IconButton(
-            icon: const Icon(Icons.sort),
-            onPressed: () {
-              showMenu(
-                context: context,
-                position: RelativeRect.fromLTRB(
-                  MediaQuery.of(context).size.width,
-                  MediaQuery.of(context).padding.top + kToolbarHeight,
-                  0.0,
-                  0.0,
-                ),
-                items: [
-                  for (var sortField in SortFieldEnum.values)
-                    PopupMenuItem(
-                        child: Text(
-                          sortField.getL10n(context),
-                          style: TextStyle(
-                            color: sortField == Prefs().sortField
-                                ? Theme.of(context).colorScheme.primary
-                                : Theme.of(context).colorScheme.onSurface,
-                          ),
-                        ),
-                        onTap: () {
-                          Prefs().sortField = sortField;
-                          ref.read(bookListProvider.notifier).refresh();
-                        }),
-                  PopupMenuItem(
-                    enabled: false,
-                    child: StatefulBuilder(builder: (_, setState) {
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: AnxSegmentedButton<SortOrderEnum>(
-                              onSelectionChanged: (value) {
-                                Prefs().sortOrder = value.first;
-                                ref.read(bookListProvider.notifier).refresh();
-                                setState(() {});
-                              },
-                              segments: SortOrderEnum.values
-                                  .map(
-                                    (e) => SegmentButtonItem(
-                                      value: e,
-                                      label: e.getL10n(
-                                          navigatorKey.currentContext!),
-                                    ),
-                                  )
-                                  .toList(),
-                              selected: {Prefs().sortOrder},
-                            ),
-                          ),
-                        ],
-                      );
-                    }),
-                  )
-                ],
-              );
-            }),
-      ],
+          ),
+        ],
+      ),
+      body: body,
     );
-
-    return Container(
-        decoration: Prefs().eInkMode
-            ? null
-            : BoxDecoration(
-                gradient: RadialGradient(
-                  tileMode: TileMode.clamp,
-                  center: Alignment.topRight,
-                  radius: 1,
-                  colors: [
-                    Theme.of(context).colorScheme.primary.withAlpha(5),
-                    Theme.of(context).scaffoldBackgroundColor,
-                  ],
-                ),
-              ),
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: appBar,
-          body: body,
-        ));
   }
 }
 
@@ -668,16 +704,34 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: FilterChip(
-        labelPadding: const EdgeInsets.all(0),
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-        checkmarkColor: Theme.of(context).colorScheme.primary,
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const SizedBox(height: 7),
+            Text(label,
+                maxLines: 1,
+                style: TextStyle(
+                    fontSize: 14,
+                    height: 1.2,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color:
+                        selected ? colors.primary : colors.onSurfaceVariant)),
+            const SizedBox(height: 7),
+            Container(
+                height: 3,
+                width: 18,
+                decoration: BoxDecoration(
+                    color: selected ? colors.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(3))),
+          ]),
+        ),
       ),
     );
   }

@@ -1,3 +1,5 @@
+import 'package:anx_reader/widgets/common/shelf_design.dart';
+import 'package:anx_reader/page/vocabulary_page.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/book.dart';
 import 'package:anx_reader/page/book_notes_page.dart';
@@ -67,39 +69,30 @@ class _NotesPageState extends ConsumerState<NotesPage> {
   Widget notesStatistic() {
     final notesStats = ref.watch(notesStatisticsProvider);
 
-    TextStyle digitStyle = const TextStyle(
-      fontSize: 24,
-      fontWeight: FontWeight.bold,
-    );
-    TextStyle textStyle =
-        const TextStyle(fontSize: 18, fontFamily: 'SourceHanSerif');
-
-    return notesStats.when(
-      data: (data) {
-        return SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.all(10.0),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              highlightDigit(
-                context,
-                L10n.of(context).notesNotesAcross(data['numberOfNotes']!),
-                textStyle,
-                digitStyle,
-              ),
-              highlightDigit(
-                context,
-                L10n.of(context).notesBooks(data['numberOfBooks']!),
-                textStyle,
-                digitStyle,
-              ),
-            ]),
+    final l10n = L10n.of(context);
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ShelfHeading(l10n.navBarNotes,
+            trailing: TextButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => const VocabularyPage())),
+              icon: const Icon(Icons.bookmarks_outlined, size: 18),
+              label: Text(l10n.vocabularyBook),
+            )),
+        if ((notesStats.asData?.value['numberOfNotes'] ?? 0) > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: Text(
+                [
+                  l10n.notesNotesAcross(notesStats.value!['numberOfNotes']!),
+                  l10n.notesBooks(notesStats.value!['numberOfBooks']!)
+                ].join(' '),
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 14)),
           ),
-        );
-      },
-      loading: () => const CircularProgressIndicator(),
-      error: (error, stack) => Text('Error: $error'),
+      ],
     );
   }
 
@@ -137,11 +130,11 @@ class _NotesPageState extends ConsumerState<NotesPage> {
     required int readingTime,
   }) {
     TextStyle digitStyle = const TextStyle(
-      fontSize: 28,
+      fontSize: 20,
       fontWeight: FontWeight.bold,
     );
     TextStyle textStyle = const TextStyle(
-      fontSize: 20,
+      fontSize: 14,
     );
     TextStyle titleStyle = const TextStyle(
       overflow: TextOverflow.ellipsis,
@@ -173,7 +166,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
       },
       child: FilledContainer(
         margin: const EdgeInsets.only(top: 8, left: 15, right: 15),
-        padding: const EdgeInsets.all(8.0),
+        padding: const EdgeInsets.all(16),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -222,9 +215,9 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                   : '${book.coverFullPath}notMobile',
               child: BookCover(
                 book: book,
-                height: 130,
-                width: 90,
-                radius: 20,
+                height: 105,
+                width: 72,
+                radius: 9,
               ),
             ),
           ],

@@ -176,8 +176,8 @@ class AndroidSettingsTile extends StatelessWidget {
                           color: enabled
                               ? Theme.of(context).textTheme.bodyLarge!.color!
                               : Theme.of(context).disabledColor,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w400,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
                         ),
                         child: title ?? Container(),
                       ),
