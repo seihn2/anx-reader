@@ -14,7 +14,7 @@ enum AiProtocol {
   const AiProtocol(this.code);
   final String code;
 
-  bool get supportsModelListing => this == openai || this == openaiResponses;
+  bool get supportsModelListing => true;
 
   static AiProtocol fromCode(String code) {
     return AiProtocol.values.firstWhere(
@@ -156,4 +156,3 @@ class _LenientDateTimeConverter implements JsonConverter<DateTime?, Object?> {
   @override
   Object? toJson(DateTime? object) => object?.toIso8601String();
 }
-

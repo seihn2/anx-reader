@@ -604,6 +604,25 @@ class Prefs extends ChangeNotifier {
     return getLang(prefs.getString('translateTo') ?? getCurrentLanguageCode());
   }
 
+  // Keep the existing primary language and full-text preferences independent.
+  List<LangListEnum> get selectionTargets {
+    final codes = prefs.getStringList('selectionExtraTargets') ?? const <String>[];
+    return {
+      translateTo == LangListEnum.auto ? LangListEnum.english : translateTo,
+      for (final code in codes)
+        for (final lang in LangListEnum.values)
+          if (lang != LangListEnum.auto && lang.code == code) lang,
+    }.toList();
+  }
+
+  set selectionTargets(List<LangListEnum> targets) {
+    final codes = targets.where((e) => e != LangListEnum.auto).map((e) => e.code).toSet();
+    if (codes.isEmpty) return;
+    prefs.setString('translateTo', codes.first);
+    prefs.setStringList('selectionExtraTargets', codes.skip(1).toList());
+    notifyListeners();
+  }
+
   set autoTranslateSelection(bool status) {
     prefs.setBool('autoTranslateSelection', status);
     notifyListeners();
@@ -677,6 +696,19 @@ class Prefs extends ChangeNotifier {
           .toList(),
     );
     notifyListeners();
+  }
+
+  int get prefetchChars => translationLookAhead
+      ? (prefs.getInt('prefetchChars') ?? 1000).clamp(0, 6000).toInt() : 0;
+  set prefetchChars(int value) {
+    prefs.setInt('prefetchChars', value);
+    translationLookAhead = value > 0;
+  }
+  int get contextChars => translationUseContext
+      ? (prefs.getInt('contextChars') ?? 1200).clamp(0, 6000).toInt() : 0;
+  set contextChars(int value) {
+    prefs.setInt('contextChars', value);
+    translationUseContext = value > 0;
   }
 
   bool get translationLookAhead =>

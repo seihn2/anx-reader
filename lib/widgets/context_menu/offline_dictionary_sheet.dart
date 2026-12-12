@@ -1,3 +1,5 @@
+import 'package:audioplayers/audioplayers.dart';
+import 'package:anx_reader/service/ai/reading_study.dart';
 import 'package:anx_reader/dao/vocabulary.dart';
 import 'package:anx_reader/l10n/generated/L10n.dart';
 import 'package:anx_reader/models/vocabulary_entry.dart';
@@ -16,22 +18,23 @@ Future<void> showOfflineDictionary(
   required String book,
   String? contextText,
 }) async {
-  final useAi = await showModalBottomSheet<bool>(
+  final useAi = await showModalBottomSheet<String>(
     context: navigator.context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 640),
     builder: (_) => PointerInterceptor(
-      child: _OfflineDictionarySheet(selection: selection, book: book),
+      child: _OfflineDictionarySheet(
+          selection: selection, book: book, contextText: contextText),
     ),
   );
-  if (useAi == true && navigator.mounted) {
+  if (useAi != null && navigator.mounted) {
     await navigator.push(
       MaterialPageRoute<void>(
         builder: (context) => VocabularyPickerPage(
           title: L10n.of(context).vocabularyLookup,
-          passage: selection,
+          passage: useAi,
           contextText: contextText,
           source: book,
         ),
@@ -41,7 +44,9 @@ Future<void> showOfflineDictionary(
 }
 
 class _OfflineDictionarySheet extends StatefulWidget {
-  const _OfflineDictionarySheet({required this.selection, required this.book});
+  const _OfflineDictionarySheet(
+      {required this.selection, required this.book, this.contextText});
+  final String? contextText;
 
   final String selection;
   final String book;
@@ -52,6 +57,43 @@ class _OfflineDictionarySheet extends StatefulWidget {
 }
 
 class _OfflineDictionarySheetState extends State<_OfflineDictionarySheet> {
+  AudioPlayer? _player;
+  @override
+  void dispose() {
+    _player?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openMedia(VocabularyEntry entry, String name) async {
+    try {
+      final data = await entry.media[name]!();
+      if (!mounted || data == null) return;
+      if (_image(name)) {
+        await showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+                    content: InteractiveViewer(
+                        child: Image.memory(data,
+                            cacheWidth: 1000,
+                            errorBuilder: (_, __, ___) =>
+                                const Icon(Icons.broken_image_outlined))),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: Text(L10n.of(ctx).close))
+                    ]));
+      } else {
+        await (_player ??= AudioPlayer()).play(BytesSource(data));
+      }
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(L10n.of(context).dictionaryOperationFailed)));
+    }
+  }
+
+  bool _image(String name) => RegExp(r'\.(png|jpe?g|webp)$').hasMatch(name);
+  late String _term = widget.selection;
   late Future<List<VocabularyEntry>> _entries = starDictLibrary.lookup(
     widget.selection,
   );
@@ -71,7 +113,7 @@ class _OfflineDictionarySheetState extends State<_OfflineDictionarySheet> {
     setState(() {
       _selected.clear();
       _saveStatus = null;
-      _entries = starDictLibrary.lookup(widget.selection);
+      _entries = starDictLibrary.lookup(_term);
     });
   }
 
@@ -103,6 +145,7 @@ class _OfflineDictionarySheetState extends State<_OfflineDictionarySheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    final phrases = phraseHints(widget.selection, widget.contextText);
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.60,
@@ -116,7 +159,7 @@ class _OfflineDictionarySheetState extends State<_OfflineDictionarySheet> {
               children: [
                 Expanded(
                   child: Text(
-                    widget.selection,
+                    _term,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleLarge,
@@ -130,6 +173,30 @@ class _OfflineDictionarySheetState extends State<_OfflineDictionarySheet> {
               ],
             ),
           ),
+          if (phrases.isNotEmpty)
+            SizedBox(
+                height: 44,
+                child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      for (final p in [widget.selection, ...phrases])
+                        Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 6),
+                            child: ChoiceChip(
+                              showCheckmark: false,
+                              label: Text(p),
+                              selected: _term == p,
+                              onSelected: _saving
+                                  ? null
+                                  : (_) => setState(() {
+                                        _term = p;
+                                        _selected.clear();
+                                        _saveStatus = null;
+                                        _entries = starDictLibrary.lookup(p);
+                                      }),
+                            )),
+                    ])),
           Expanded(
             child: FutureBuilder<List<VocabularyEntry>>(
               future: _entries,
@@ -167,18 +234,18 @@ class _OfflineDictionarySheetState extends State<_OfflineDictionarySheet> {
                   itemCount: entries.length,
                   itemBuilder: (context, index) {
                     final entry = entries[index];
-                    final tile = CheckboxListTile(
+                    final definition = CheckboxListTile(
                       value: _selected.contains(entry),
                       onChanged: _saving
                           ? null
                           : (checked) => setState(() {
-                              _saveStatus = null;
-                              if (checked == true) {
-                                _selected.add(entry);
-                              } else {
-                                _selected.remove(entry);
-                              }
-                            }),
+                                _saveStatus = null;
+                                if (checked == true) {
+                                  _selected.add(entry);
+                                } else {
+                                  _selected.remove(entry);
+                                }
+                              }),
                       title: Text(entry.term),
                       subtitle: Text(
                         [
@@ -188,6 +255,26 @@ class _OfflineDictionarySheetState extends State<_OfflineDictionarySheet> {
                         ].join('\n'),
                       ),
                     );
+                    final tile = entry.media.isEmpty
+                        ? definition
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                                definition,
+                                Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                        start: 12),
+                                    child: Wrap(children: [
+                                      for (final name in entry.media.keys)
+                                        IconButton(
+                                            tooltip: name,
+                                            icon: Icon(_image(name)
+                                                ? Icons.image_outlined
+                                                : Icons.volume_up_outlined),
+                                            onPressed: () =>
+                                                _openMedia(entry, name)),
+                                    ])),
+                              ]);
                     final source = DictionaryPack.originalWiktionaryEntry(
                       entry.source,
                       entry.term,
@@ -224,9 +311,8 @@ class _OfflineDictionarySheetState extends State<_OfflineDictionarySheet> {
                   Semantics(liveRegion: true, child: Text(status)),
                 if (EnvVar.enableAIFeature)
                   TextButton.icon(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).pop(true),
+                    onPressed:
+                        _saving ? null : () => Navigator.of(context).pop(_term),
                     icon: const Icon(Icons.auto_awesome, size: 18),
                     label: Text(l10n.vocabularyLookup),
                   ),

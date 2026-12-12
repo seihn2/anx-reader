@@ -16,12 +16,17 @@ void main() {
     expect(prefs.translationLookAhead, isFalse);
     expect(prefs.translationUseContext, isFalse);
     final without = generatePromptFullTextTranslate(
-      'He nodded.', '日本語', 'English',
+      'He nodded.',
+      '日本語',
+      'English',
     ).buildMessages();
     expect(without, hasLength(2));
+    prefs.translationUseContext = true;
     final tail = '🦉' * 232 + ' Alex.  ';
     final withContext = generatePromptFullTextTranslate(
-      'He nodded.', '日本語', 'English',
+      'He nodded.',
+      '日本語',
+      'English',
       contextText: 'outside the limit' + tail,
     ).buildMessages();
     expect(withContext, hasLength(3));

@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+import 'dart:convert';
+import 'package:html/parser.dart' as html;
+import 'mdict_import.dart';
 import 'dart:io';
 
 import 'package:anx_reader/models/vocabulary_entry.dart';
@@ -16,10 +20,12 @@ final starDictLibrary = StarDictLibrary(
   factory: switch (AnxPlatform.type) {
     AnxPlatformEnum.android ||
     AnxPlatformEnum.macos ||
-    AnxPlatformEnum.ohos => sqlite.databaseFactory,
+    AnxPlatformEnum.ohos =>
+      sqlite.databaseFactory,
     AnxPlatformEnum.ios ||
     AnxPlatformEnum.linux ||
-    AnxPlatformEnum.windows => ffi.databaseFactoryFfi,
+    AnxPlatformEnum.windows =>
+      ffi.databaseFactoryFfi,
   },
 );
 
@@ -34,8 +40,8 @@ class StarDictLibrary {
   StarDictLibrary({
     required Future<String> Function() directory,
     required sqlite.DatabaseFactory factory,
-  }) : _directory = directory,
-       _factory = factory;
+  })  : _directory = directory,
+        _factory = factory;
 
   static const _indexBatchSize = 512;
   static const _maxDefinitionBytes = 1024 * 1024;
@@ -148,11 +154,10 @@ class StarDictLibrary {
       final db = await _open();
       await db.transaction((txn) async {
         final info = prepared.info;
-        final order =
-            (await txn.rawQuery(
-                  'SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM dictionaries',
-                )).single['next']
-                as int;
+        final order = (await txn.rawQuery(
+          'SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM dictionaries',
+        ))
+            .single['next'] as int;
         await txn.insert('dictionaries', {
           'id': id,
           'title': info.title,
@@ -197,6 +202,37 @@ class StarDictLibrary {
           );
         }
 
+        final resources = File(path.join(staging.path, 'resources'));
+        if (await resources.exists()) {
+          await txn.execute('''CREATE TABLE IF NOT EXISTS mdict_media(
+            dictionary TEXT NOT NULL REFERENCES dictionaries(id) ON DELETE CASCADE,
+            name TEXT NOT NULL, offset INTEGER NOT NULL, size INTEGER NOT NULL,
+            PRIMARY KEY(dictionary,name))''');
+          var mediaBatch = txn.batch();
+          var pending = 0;
+          await for (final item
+              in readStarDictIndex(resources, offsetBytes: 8)) {
+            if (item.size <= 0 ||
+                item.size > 8 * 1024 * 1024 ||
+                item.offset < 0 ||
+                item.offset + item.size > dataSize) continue;
+            mediaBatch.insert(
+                'mdict_media',
+                {
+                  'dictionary': id,
+                  'name': item.term,
+                  'offset': item.offset,
+                  'size': item.size
+                },
+                conflictAlgorithm: sqlite.ConflictAlgorithm.ignore);
+            if (++pending % _indexBatchSize == 0) {
+              await mediaBatch.commit(noResult: true);
+              mediaBatch = txn.batch();
+            }
+          }
+          await mediaBatch.commit(noResult: true);
+        }
+
         final synonyms = prepared.synonyms;
         if (synonyms != null) {
           await _addSynonyms(txn, id, count, synonyms, info.synonymCount);
@@ -235,11 +271,14 @@ class StarDictLibrary {
       if (alias.offset >= wordCount || starDictKey(alias.term).isEmpty) {
         throw const FormatException('Invalid synonym in StarDict index');
       }
-      batch.insert('synonyms', {
-        'dictionary': id,
-        'ordinal': alias.offset,
-        'lookup_key': starDictKey(alias.term),
-      }, conflictAlgorithm: sqlite.ConflictAlgorithm.ignore);
+      batch.insert(
+          'synonyms',
+          {
+            'dictionary': id,
+            'ordinal': alias.offset,
+            'lookup_key': starDictKey(alias.term),
+          },
+          conflictAlgorithm: sqlite.ConflictAlgorithm.ignore);
       if (++count % _indexBatchSize == 0) {
         await batch.commit(noResult: true);
         batch = txn.batch();
@@ -300,6 +339,13 @@ class StarDictLibrary {
           await data.setPosition(row['byte_offset'] as int);
           final bytes = await data.read(size);
           if (bytes.length != size) continue;
+          final sequence = row['sequence'] as String;
+          if (sequence == 'MDX8' || sequence == 'MDX16') {
+            final entry = await _mdictEntry(db, file, id, row['term'] as String,
+                row['title'] as String, sequence == 'MDX16', bytes);
+            if (entry != null) results.add(entry);
+            continue;
+          }
           final entry = decodeStarDictEntry(
             row['term'] as String,
             bytes,
@@ -320,5 +366,77 @@ class StarDictLibrary {
       if (results.isNotEmpty) return results;
     }
     return [];
+  }
+
+  Future<VocabularyEntry?> _mdictEntry(sqlite.Database db, File file, String id,
+      String term, String title, bool wide, Uint8List bytes) async {
+    final seen = <String>{};
+    while (true) {
+      final raw = mdictString(bytes, wide).replaceAll('\u0000', '').trim();
+      if (raw.startsWith('@@@LINK=')) {
+        final target = starDictKey(raw.substring(8));
+        if (!seen.add(target) || seen.length > 5) return null;
+        final rows = await db.query('words',
+            where: 'dictionary=? AND lookup_key=?',
+            whereArgs: [id, target],
+            limit: 1);
+        if (rows.isEmpty) return null;
+        final row = rows.single;
+        final size = row['byte_count'] as int;
+        if (size <= 0 || size > _maxDefinitionBytes) return null;
+        final handle = await file.open();
+        try {
+          await handle.setPosition(row['byte_offset'] as int);
+          bytes = await handle.read(size);
+        } finally {
+          await handle.close();
+        }
+        continue;
+      }
+      final entry = decodeStarDictEntry(term, utf8.encode(raw), 'h', title);
+      final names = <String>{};
+      final fragment = html.parseFragment(raw);
+      for (final element in fragment
+          .querySelectorAll('img[src],audio[src],source[src],a[href]')) {
+        final url =
+            (element.attributes['src'] ?? element.attributes['href'] ?? '')
+                .trim();
+        if (url.contains('://') && !url.startsWith('sound://')) continue;
+        final key = mediaKey(url.replaceFirst('sound://', ''));
+        if (RegExp(r'\.(?:mp3|ogg|wav|m4a|png|jpe?g|webp)$').hasMatch(key))
+          names.add(key);
+        if (names.length >= 6) break;
+      }
+      final media = <String, Future<Uint8List?> Function()>{};
+      if (names.isNotEmpty &&
+          (await db.rawQuery(
+                  "SELECT 1 FROM sqlite_master WHERE name='mdict_media'"))
+              .isNotEmpty) {
+        for (final name in names) {
+          final resource = await db.query('mdict_media',
+              where: 'dictionary=? AND name=?',
+              whereArgs: [id, name],
+              limit: 1);
+          if (resource.isEmpty) continue;
+          final row = resource.single;
+          media[name] = () async {
+            if (!await file.exists()) return null;
+            final handle = await file.open();
+            try {
+              await handle.setPosition(row['offset'] as int);
+              return await handle.read(row['size'] as int);
+            } finally {
+              await handle.close();
+            }
+          };
+        }
+      }
+      if (entry.definition.isEmpty && media.isEmpty) return null;
+      return VocabularyEntry(
+          term: term,
+          source: title,
+          definition: entry.definition,
+          media: media);
+    }
   }
 }

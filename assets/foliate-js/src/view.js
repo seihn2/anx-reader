@@ -614,8 +614,8 @@ export class View extends HTMLElement {
   }
   
   // Translation control methods
-  setTranslationMode(mode, settings, lookAhead) {
-    this.#translator.setTranslationMode(mode, settings, lookAhead)
+  setTranslationMode(mode, settings, lookAhead, windowSize) {
+    this.#translator.setTranslationMode(mode, settings, lookAhead, windowSize)
   }
 
   setFurigana(enabled) {

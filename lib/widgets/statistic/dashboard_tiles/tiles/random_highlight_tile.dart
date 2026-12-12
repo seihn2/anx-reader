@@ -131,19 +131,32 @@ class _EmptyHighlight extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.sticky_note_2_outlined, size: 32),
-        const SizedBox(height: 8),
-        Text(
-          L10n.of(context).randomHighlightEmptyState,
-          style: theme.textTheme.bodyMedium,
-        ),
-        TextButton.icon(
-          onPressed: onRefresh,
-          icon: const Icon(Icons.refresh),
-          label: Text(L10n.of(context).commonRefresh),
-        ),
+        FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(children: [
+              Icon(Icons.format_quote_outlined,
+                  color: theme.colorScheme.primary, size: 18),
+              const SizedBox(width: 6),
+              Text(L10n.of(context).tileRandomHighlightTitle,
+                  style: theme.textTheme.labelMedium),
+            ])),
+        const SizedBox(height: 12),
+        Expanded(
+            child: Text(L10n.of(context).randomHighlightEmptyState,
+                style: theme.textTheme.bodyMedium,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis)),
+        FittedBox(
+            fit: BoxFit.scaleDown,
+            child: TextButton.icon(
+                style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    alignment: AlignmentDirectional.centerStart),
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: Text(L10n.of(context).commonRefresh))),
       ],
     );
   }

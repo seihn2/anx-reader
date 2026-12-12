@@ -21,7 +21,7 @@ const translate = (text, sourceLanguage, previous) =>
 // to the last visible source element, never to the last completed translation.
 const dwell = 260
 const lookAheadDelay = 1100
-const lookAheadLimit = 600
+
 
 export class Translator {
   #translationMode = TranslationMode.OFF
@@ -37,7 +37,8 @@ export class Translator {
   #timer
   #changedAt = 0
   #busy = false
-  #lookAhead = true
+  #lookAhead = 1000
+  #window = 1200
   #furigana = new Furigana()
 
   constructor() {
@@ -93,15 +94,23 @@ export class Translator {
       this.#neighbours.get(a).index - this.#neighbours.get(b).index)
     let target = visible.find(el => this.#eligible(el))
     if (!target && visible.length && this.#lookAhead) {
-      const next = this.#neighbours.get(visible[visible.length - 1])?.next
-      if (!this.#eligible(next) || this.#visible.has(next)) return
+      let next = this.#neighbours.get(visible[visible.length - 1])?.next
       const wait = this.#changedAt + lookAheadDelay - Date.now()
       if (wait > 0) {
         this.#timer = setTimeout(() => this.#pump(), wait)
         return
       }
-      if (!next.getClientRects().length || this.#source(next).length > lookAheadLimit) return
-      target = next
+      // Count already completed paragraphs against this same fixed window.
+      let remaining = this.#lookAhead
+      for (let n = 0; next && n < 12; n++) {
+        remaining -= Array.from(this.#source(next)).length
+        if (remaining < 0 || this.#visible.has(next) || !next.getClientRects().length) break
+        if (this.#eligible(next)) {
+          target = next
+          break
+        }
+        next = this.#neighbours.get(next)?.next
+      }
     }
     if (!target) return
     this.#busy = true
@@ -121,22 +130,31 @@ export class Translator {
   }
 
   #context(element) {
-    const parts = []
-    let previous = this.#neighbours.get(element)?.previous
-    for (let i = 0; previous && i < 2; i++) {
-      const text = this.#source(previous)
-      if (text) parts.unshift(text)
-      if (text.length >= 240) break
-      previous = this.#neighbours.get(previous)?.previous
+    if (!this.#window) return ''
+    const read = (dir, limit) => {
+      const parts = []
+      let node = this.#neighbours.get(element)?.[dir]
+      for (let n = 0; node && limit > 0 && n < 96; n++) {
+        const text = Array.from(this.#source(node))
+        if (dir === 'previous') parts.unshift(text.slice(-limit).join(''))
+        else parts.push(text.slice(0, limit).join(''))
+        limit -= text.length + 1
+        node = this.#neighbours.get(node)?.[dir]
+      }
+      return parts.join('\n')
     }
-    return Array.from(parts.join('\n')).slice(-240).join('')
+    const after = Math.floor(this.#window / 4)
+    const previous = read('previous', this.#window - after)
+    const following = read('next', this.#window - Array.from(previous).length)
+    return previous || following ? JSON.stringify({ previous, following }) : ''
   }
 
-  async setTranslationMode(mode, settings = this.#settings, lookAhead = this.#lookAhead) {
+  async setTranslationMode(mode, settings = this.#settings, lookAhead = this.#lookAhead, windowSize = this.#window) {
     if (!Object.values(TranslationMode).includes(mode)) return
     const oldMode = this.#translationMode
     this.#translationMode = mode
-    this.#lookAhead = lookAhead
+    this.#lookAhead = lookAhead === true ? 600 : Math.min(Number(lookAhead), 6000)
+    this.#window = Math.min(windowSize, 6000)
     if (settings !== this.#settings) {
       this.#settings = settings
       this.#resetTranslatedElements()

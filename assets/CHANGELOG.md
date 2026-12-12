@@ -1,3 +1,15 @@
+## 1.15.0+6357
+- Add languages to the selection toolbar and switch between translations on demand.
+- Study a sentence in stages, explore phrases, or save terminology in the current book.
+- Recap the story up to the current page. Adjust translation look-ahead and AI context separately.
+- Import MDict 2.x files, browse new model presets and fetch models for four protocols.
+- Updated statistics layout and coordinated serif typography in multilingual books.
+- 划词翻译默认一种语言，可添加其他语言，按需切换。
+- 新增语境查词、短语识别、长难句解析、TOEFL 渐进式翻译和本书记忆。
+- 点击「前情提要」回顾本页之前的原文。预译范围与 AI 上下文可分别调整。
+- 支持导入部分 MDict 2.x 词典与配套资源。更新内置模型并支持四种协议获取模型列表。
+- 重新对齐统计页，统一多语正文的衬线风格。
+
 ## 1.15.0+6356
 - Translate visible paragraphs as you read. Both short look-ahead and limited AI context can be turned off in Translation settings.
 - Offline lookup tries common Japanese, English and French verb forms when no exact headword matches.

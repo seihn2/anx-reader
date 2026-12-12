@@ -45,6 +45,7 @@ class AiTranslateProvider extends TranslateServiceProvider {
 
     return AiStream(
       prompt: prompt,
+      independent: true,
       regenerate: true,
     );
   }

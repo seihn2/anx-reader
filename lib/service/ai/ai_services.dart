@@ -28,15 +28,15 @@ List<AiServiceOption> buildDefaultAiServices() {
             defaultUrl:
                 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
             defaultApiKey: 'YOUR_API_KEY',
-            defaultModel: 'qwen-long',
+            defaultModel: 'qwen3.8-flash',
           )
         : AiServiceOption(
             identifier: 'openai',
             title: 'OpenAI',
             logo: 'assets/images/openai.png',
-            defaultUrl: 'https://api.openai.com/v1/chat/completions',
+            defaultUrl: 'https://api.openai.com/v1/responses',
             defaultApiKey: 'YOUR_API_KEY',
-            defaultModel: 'gpt-4o-mini',
+            defaultModel: 'gpt-6-luna',
           ),
     AiServiceOption(
       identifier: 'claude',
@@ -44,7 +44,7 @@ List<AiServiceOption> buildDefaultAiServices() {
       logo: 'assets/images/claude.png',
       defaultUrl: 'https://api.anthropic.com/v1/messages',
       defaultApiKey: 'YOUR_API_KEY',
-      defaultModel: 'claude-3-5-sonnet-20240620',
+      defaultModel: 'claude-sonnet-5-5',
     ),
     AiServiceOption(
       identifier: 'gemini',
@@ -52,7 +52,7 @@ List<AiServiceOption> buildDefaultAiServices() {
       logo: 'assets/images/gemini.png',
       defaultUrl: 'https://generativelanguage.googleapis.com',
       defaultApiKey: 'YOUR_API_KEY',
-      defaultModel: 'gemini-2.5-flash',
+      defaultModel: 'gemini-4-hydrogen',
     ),
     AiServiceOption(
       identifier: 'deepseek',
@@ -60,7 +60,24 @@ List<AiServiceOption> buildDefaultAiServices() {
       logo: 'assets/images/deepseek.png',
       defaultUrl: 'https://api.deepseek.com/v1/chat/completions',
       defaultApiKey: 'YOUR_API_KEY',
-      defaultModel: 'deepseek-chat',
+      defaultModel: 'deepseek-flash',
+    ),
+    AiServiceOption(
+      identifier: 'qwen',
+      title: 'Qwen',
+      logo: 'assets/images/commonAi.png',
+      defaultUrl:
+          'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+      defaultApiKey: 'YOUR_API_KEY',
+      defaultModel: 'qwen3.8-flash',
+    ),
+    AiServiceOption(
+      identifier: 'grok',
+      title: 'Grok',
+      logo: 'assets/images/commonAi.png',
+      defaultUrl: 'https://api.x.ai/v1/responses',
+      defaultApiKey: 'YOUR_API_KEY',
+      defaultModel: 'grok-4.7',
     ),
     AiServiceOption(
       identifier: 'openrouter',
@@ -68,7 +85,7 @@ List<AiServiceOption> buildDefaultAiServices() {
       logo: 'assets/images/openrouter.png',
       defaultUrl: 'https://openrouter.ai/api/v1/chat/completions',
       defaultApiKey: 'YOUR_API_KEY',
-      defaultModel: 'gpt-4o-mini',
+      defaultModel: 'openrouter/auto',
     ),
   ];
 }

@@ -64,13 +64,13 @@ class _StatisticPageState extends State<StatisticPage> {
       body: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
             children: [
               if (MediaQuery.sizeOf(context).height > 480)
-                ShelfHeading(L10n.of(context).navBarStatistics),
+                ShelfHeading(L10n.of(context).navBarStatistics,inset:0),
               const Padding(
-                  padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  padding: EdgeInsets.only(bottom:16),
                   child: StatisticsDashboardTitle()),
               Expanded(
                 child: LayoutBuilder(

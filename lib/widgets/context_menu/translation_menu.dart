@@ -27,7 +27,9 @@ class TranslationMenu extends StatefulWidget {
 }
 
 class _TranslationMenuState extends State<TranslationMenu> {
-  Widget? _translationWidget;
+  late final List<LangListEnum> _targets = Prefs().selectionTargets;
+  late LangListEnum _active = _targets.first;
+  final _results = <LangListEnum, Widget>{};
   Timer? _debounceTimer;
   final _scroll = ScrollController();
   bool _showOriginal = false;
@@ -38,37 +40,67 @@ class _TranslationMenuState extends State<TranslationMenu> {
     _request();
   }
 
+  @override
+  void didUpdateWidget(TranslationMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.content != widget.content ||
+        oldWidget.contextText != widget.contextText) {
+      _results.clear();
+      _showOriginal = false;
+      _request();
+    }
+  }
+
   void _request() {
     _debounceTimer?.cancel();
+    if (_results.containsKey(_active)) return;
     _debounceTimer = Timer(const Duration(milliseconds: 300), () {
       if (!mounted) return;
-      final contextText = widget.contextText;
+      final contextText = widget.contextText?.trim();
       setState(() {
-        _translationWidget = KeyedSubtree(
+        _results[_active] = KeyedSubtree(
           key: UniqueKey(),
-          child: translateText(
-            widget.content,
-            contextText: contextText == null || contextText.trim().isEmpty
-                ? null
-                : contextText,
-          ),
+          child: Prefs().translateService.provider.translate(
+                widget.content,
+                Prefs().translateFrom,
+                _active,
+                contextText: contextText == null || contextText.isEmpty
+                    ? null
+                    : contextText,
+              ),
         );
       });
     });
   }
 
-  void _changeLanguage(bool from, LangListEnum language) {
-    if ((from ? Prefs().translateFrom : Prefs().translateTo) == language) {
-      return;
-    }
-    if (from) {
-      Prefs().translateFrom = language;
-    } else {
-      Prefs().translateTo = language;
-    }
-    if (_scroll.hasClients) _scroll.jumpTo(0);
-    setState(() => _translationWidget = null);
-    _request();
+  void _select(LangListEnum language,
+      {bool from = false, bool add = false, bool remove = false}) {
+    setState(() {
+      if (from) {
+        if (language == Prefs().translateFrom) return;
+        Prefs().translateFrom = language;
+        _results.clear();
+      } else {
+        if (remove) {
+          if (_targets.length < 2) return;
+          _targets.remove(language);
+          if (language == _active) _active = _targets.first;
+        } else {
+          if (!_targets.contains(language)) {
+            if (add) {
+              _targets.add(language);
+            } else {
+              _targets[_targets.indexOf(_active)] = language;
+            }
+          }
+          _active = language;
+        }
+        Prefs().selectionTargets = _targets;
+        _results.removeWhere((lang, _) => !_targets.contains(lang));
+      }
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+      _request();
+    });
   }
 
   @override
@@ -78,54 +110,71 @@ class _TranslationMenuState extends State<TranslationMenu> {
     super.dispose();
   }
 
-  Widget _langPicker(bool from) {
-    final current = from ? Prefs().translateFrom : Prefs().translateTo;
-    return Flexible(
-      child: MenuAnchor(
-        style: const MenuStyle(
-          maximumSize: WidgetStatePropertyAll(Size(300, 330)),
-        ),
-        menuChildren: [
-          for (final lang in LangListEnum.values)
-            if (from || lang != LangListEnum.auto)
-              PointerInterceptor(
-                child: MenuItemButton(
-                  onPressed: () => _changeLanguage(from, lang),
-                  trailingIcon: lang == current
-                      ? const Icon(Icons.check, size: 18)
-                      : null,
-                  child: Text(lang.getNative(context)),
-                ),
-              ),
-        ],
-        builder: (context, controller, _) => TextButton(
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            minimumSize: const Size(0, 40),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          onPressed: () =>
-              controller.isOpen ? controller.close() : controller.open(),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  current.getNative(context),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const Icon(Icons.expand_more, size: 15),
-            ],
-          ),
-        ),
+  Widget _langPicker(bool from, {bool add = false}) {
+    final current = from ? Prefs().translateFrom : _active;
+    final anchor = MenuAnchor(
+      style: const MenuStyle(
+        maximumSize: WidgetStatePropertyAll(Size(300, 330)),
       ),
+      menuChildren: [
+        for (final lang in <LangListEnum>{
+          if (add) ...[
+            LangListEnum.japanese,
+            LangListEnum.english,
+            LangListEnum.simplifiedChinese,
+            LangListEnum.french
+          ],
+          ...LangListEnum.values
+        })
+          if (from ||
+              (lang != LangListEnum.auto && (!add || !_targets.contains(lang))))
+            PointerInterceptor(
+              child: MenuItemButton(
+                onPressed: () => _select(lang, from: from, add: add),
+                trailingIcon: (from ? lang == current : _targets.contains(lang))
+                    ? const Icon(Icons.check, size: 18)
+                    : null,
+                child: Text(lang.getNative(context)),
+              ),
+            ),
+      ],
+      builder: (context, controller, _) => add
+          ? IconButton(
+              tooltip: L10n.of(context).addTargetLanguage,
+              icon: const Icon(Icons.add_rounded, size: 21),
+              color: Theme.of(context).colorScheme.primary,
+              visualDensity: VisualDensity.compact,
+              onPressed: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+            )
+          : TextButton(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                minimumSize: const Size(0, 40),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      current.getNative(context),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.expand_more, size: 15),
+                ],
+              ),
+            ),
     );
+    return add ? anchor : Flexible(child: anchor);
   }
 
   @override
@@ -136,11 +185,19 @@ class _TranslationMenuState extends State<TranslationMenu> {
     final service = Prefs().translateService;
     final isWeb = service.isWebView;
     final long = widget.content.length > 22 || widget.content.contains('\n');
-    final result = _translationWidget ??
+    // Keep visited language results mounted, including streaming AI output.
+    final result = Stack(children: [
+      for (final item in _results.entries)
+        Offstage(
+            key: ValueKey(item.key),
+            offstage: item.key != _active,
+            child: item.value),
+      if (!_results.containsKey(_active))
         const Padding(
           padding: EdgeInsets.only(top: 8),
           child: LinearProgressIndicator(minHeight: 2),
-        );
+        )
+    ]);
     return Expanded(
       child: SizedBox(
         height: widget.expanded
@@ -163,6 +220,8 @@ class _TranslationMenuState extends State<TranslationMenu> {
                         color: colors.onSurfaceVariant,
                       ),
                       _langPicker(false),
+                      if (_targets.length < LangListEnum.values.length - 1)
+                        _langPicker(false, add: true),
                     ],
                   ),
                 ),
@@ -198,6 +257,29 @@ class _TranslationMenuState extends State<TranslationMenu> {
               child: Column(
                 children: [
                   SizedBox(height: 44, child: header),
+                  if (_targets.length > 1)
+                    SizedBox(
+                      height: 42,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          for (final lang in _targets)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 6),
+                              child: InputChip(
+                                selected: lang == _active,
+                                showCheckmark: false,
+                                visualDensity: VisualDensity.compact,
+                                deleteIcon: const Icon(Icons.close, size: 16),
+                                onDeleted: () => _select(lang, remove: true),
+                                deleteButtonTooltipMessage: l10n.commonRemove,
+                                onPressed: () => _select(lang),
+                                label: Text(lang.nativeName, maxLines: 1),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   Expanded(
                     child: isWeb
                         ? result

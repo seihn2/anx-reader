@@ -7,6 +7,7 @@ import 'package:archive/archive_io.dart' as zip;
 import 'package:path/path.dart' as path;
 
 import 'stardict_format.dart';
+import 'mdict_import.dart';
 
 const _maxIfoBytes = 64 * 1024;
 const _maxIndexBytes = 256 * 1024 * 1024;
@@ -24,19 +25,23 @@ typedef PreparedStarDict = ({
 Future<PreparedStarDict> prepareStarDict(
   List<String> selection,
   String stagingDirectory,
-) => Isolate.run(() => _prepareStarDict(selection, stagingDirectory));
+) =>
+    Isolate.run(() => _prepareStarDict(selection, stagingDirectory));
 
 Future<PreparedStarDict> _prepareStarDict(
   List<String> selection,
   String stagingDirectory,
 ) async {
+  if (selection.any((p) => p.toLowerCase().endsWith('.mdx'))) {
+    return prepareMDict(selection, stagingDirectory);
+  }
   final sources =
       selection.length == 1 && selection.single.toLowerCase().endsWith('.zip')
-      ? await _unpackBundle(File(selection.single), stagingDirectory)
-      : _findBundle({
-          for (final filename in selection)
-            path.basename(filename): File(filename),
-        });
+          ? await _unpackBundle(File(selection.single), stagingDirectory)
+          : _findBundle({
+              for (final filename in selection)
+                path.basename(filename): File(filename),
+            });
 
   final ifo = sources['.ifo']!;
   if (await ifo.length() > _maxIfoBytes) {

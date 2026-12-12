@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:convert';
 
 class VocabularyEntry {
@@ -9,6 +10,7 @@ class VocabularyEntry {
     this.example = '',
     this.source = '',
     this.language = 'und',
+    this.media = const {},
   });
 
   final String term;
@@ -18,6 +20,7 @@ class VocabularyEntry {
   final String example;
   final String source;
   final String language;
+  final Map<String, Future<Uint8List?> Function()> media;
 
   static String languageCode(String value) {
     final base = value.trim().toLowerCase().split(RegExp('[-_]')).first;
@@ -91,4 +94,3 @@ independently of the definition language. Use und when it cannot be determined.
 
   String get termKey => term.toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 }
-

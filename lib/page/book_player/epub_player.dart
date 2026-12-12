@@ -1,3 +1,4 @@
+import 'package:anx_reader/service/ai/reading_study.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
@@ -154,14 +155,15 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
           .toList(),
       Prefs().fullTextTranslateService.name,
       Prefs().fullTextTranslationNotes,
-      Prefs().translationUseContext,
+      Prefs().contextChars,
+      bookMemory(book),
       Prefs().getAiPrompt(AiPrompts.fullTextTranslate),
       Prefs().selectedAiService,
     ]);
     final signature = sha256.convert(utf8.encode(options)).toString();
     webViewController.execute('''
       if (typeof reader !== 'undefined' && typeof reader.view !== 'undefined' && reader.view.setTranslationMode) {
-        reader.view.setTranslationMode('${mode.code}', '$signature', ${Prefs().translationLookAhead});
+        reader.view.setTranslationMode('${mode.code}', '$signature', ${Prefs().prefetchChars}, ${Prefs().fullTextTranslateService == TranslateService.ai ? Prefs().contextChars : 0});
       }
       ''');
   }
@@ -479,7 +481,9 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
       (await webViewController.evaluate("theChapterContent()")).toString();
 
   Future<String> previousContent(int count) async =>
-      (await webViewController.evaluate("previousContent($count)")).toString();
+      _jsString(await webViewController.callAsyncJavaScript(
+        functionBody: 'return await previousContent($count)',
+      ));
 
   Future<String> _getCurrentChapterContent({int? maxCharacters}) async {
     final raw = await theChapterContent();

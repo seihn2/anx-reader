@@ -1,3 +1,5 @@
+import 'package:anx_reader/service/ai/reading_study.dart';
+import 'package:anx_reader/widgets/reading_page/reading_study_sheet.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -17,13 +19,11 @@ import 'package:anx_reader/models/read_theme.dart';
 import 'package:anx_reader/page/book_detail.dart';
 import 'package:anx_reader/page/book_player/epub_player.dart';
 import 'package:anx_reader/providers/sync.dart';
-import 'package:anx_reader/service/ai/index.dart';
 import 'package:anx_reader/service/ai/prompt_generate.dart';
 import 'package:anx_reader/utils/env_var.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/utils/ui/status_bar.dart';
 import 'package:anx_reader/widgets/ai/ai_chat_stream.dart';
-import 'package:anx_reader/widgets/ai/ai_stream.dart';
 import 'package:anx_reader/widgets/reading_page/notes_widget.dart';
 import 'package:anx_reader/models/reading_time.dart';
 import 'package:anx_reader/widgets/reading_page/progress_widget.dart';
@@ -38,7 +38,6 @@ import 'package:flutter/services.dart';
 // import 'package:flutter/foundation.dart'
 // show debugPrint, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:iconsx_plus/iconsx_plus.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -488,7 +487,7 @@ class ReadingPageState extends ConsumerState<ReadingPage>
   }
 
   Future<void> onLoadEnd() async {
-    if (Prefs().autoSummaryPreviousContent) {
+    if (EnvVar.enableAIFeature && Prefs().autoSummaryPreviousContent) {
       final delayLevel = Prefs().autoSummaryDelayLevel;
       final now = DateTime.now();
 
@@ -523,21 +522,22 @@ class ReadingPageState extends ConsumerState<ReadingPage>
 
       Prefs().setLastAutoSummaryTimestamp(_book.id, now);
 
-      final previousContent =
-          await epubPlayerKey.currentState!.previousContent(2000);
-      final prompt = generatePromptSummaryThePreviousContent(previousContent);
-      SmartDialog.show(
-        builder: (context) => AlertDialog(
-          title: Text(L10n.of(context).readingPageSummaryPreviousContent),
-          content: AiStream(
-            prompt: prompt,
-          ),
-        ),
-        onDismiss: () {
-          cancelActiveAiRequest();
-        },
-      );
+      await _recap(automatic:true);
     }
+  }
+
+  Future<void> _recap({bool automatic=false}) async {
+    final player=epubPlayerKey.currentState;
+    if(player==null) return;
+    final chapter=player.chapterTitle;
+    String source='';
+    try {
+      source=await player.previousContent(4200);
+    } catch (_) {
+      // The reader may still be restoring a position. Do not send a chapter.
+    }
+    if(!mounted || player!=epubPlayerKey.currentState || (automatic && source.trim().isEmpty))return;
+    await showReadingStudy(context,first:StudyStep.recap,text:source,book:_book,chapter:chapter);
   }
 
   List<Widget> _buildAiChatTrailing(BuildContext context) {
@@ -780,7 +780,14 @@ class ReadingPageState extends ConsumerState<ReadingPage>
                     },
                   ),
                   actions: [
-                    if (EnvVar.enableAIFeature) aiButton,
+                    if (EnvVar.enableAIFeature) ...[
+                      TextButton(
+                        onPressed: () => _recap(),
+                        style:TextButton.styleFrom(minimumSize:const Size(42,40),padding:const EdgeInsets.symmetric(horizontal:4)),
+                        child: ConstrainedBox(constraints:const BoxConstraints(maxWidth:84),child:FittedBox(fit:BoxFit.scaleDown,child:Text(L10n.of(context).storyRecap))),
+                      ),
+                      aiButton,
+                    ],
                     IconButton(
                       icon: const Icon(Icons.copy),
                       tooltip: L10n.of(context).readingPageCopyChapterContent,

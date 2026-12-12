@@ -44,7 +44,8 @@ class StatisticsDashboard extends ConsumerWidget {
                       crossAxisUnits,
                     ),
                     onReorder: notifier.reorder,
-                    fixedCellHeight: 90,
+                    fixedCellHeight:
+                        max(96.0, MediaQuery.textScalerOf(context).scale(84.0)),
                   );
                 },
               ),

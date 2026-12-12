@@ -19,9 +19,18 @@ class AiProviders extends _$AiProviders {
 
     // Convert from JSON
     try {
-      return rawProviders
+      final existing = rawProviders
           .map((json) => AiProvider.fromJson(json as Map<String, dynamic>))
           .toList();
+      final migrated = refreshBuiltins(existing);
+      if (migrated.length != existing.length ||
+          migrated
+              .asMap()
+              .entries
+              .any((item) => item.value != existing[item.key])) {
+        Prefs().saveAiProviders(migrated);
+      }
+      return migrated;
     } catch (e) {
       // If parsing fails, reinitialize
       return _initializeDefaultProviders();
@@ -50,7 +59,9 @@ class AiProviders extends _$AiProviders {
           protocol = AiProtocol.gemini;
           break;
         default:
-          protocol = AiProtocol.openai;
+          protocol = url.endsWith('/responses')
+              ? AiProtocol.openaiResponses
+              : AiProtocol.openai;
       }
 
       return AiProvider(
@@ -244,3 +255,57 @@ class AiProviders extends _$AiProviders {
   }
 }
 
+// Upgrade only untouched, unconfigured templates. Keep custom gateways,
+// disabled providers, user-selected models and all keys intact.
+List<AiProvider> refreshBuiltins(List<AiProvider> existing) {
+  const legacy = {
+    'openai': ('https://api.openai.com/v1/chat/completions', 'gpt-4o-mini'),
+    'claude': (
+      'https://api.anthropic.com/v1/messages',
+      'claude-3-5-sonnet-20240620'
+    ),
+    'gemini': ('https://generativelanguage.googleapis.com', 'gemini-2.5-flash'),
+    'deepseek': (
+      'https://api.deepseek.com/v1/chat/completions',
+      'deepseek-chat'
+    ),
+    'openrouter': (
+      'https://openrouter.ai/api/v1/chat/completions',
+      'gpt-4o-mini'
+    ),
+  };
+  final defaults = {
+    for (final option in buildDefaultAiServices()) option.identifier: option
+  };
+  return [
+    for (final p in existing)
+      if (p.isBuiltin &&
+          p.apiKeys.isEmpty &&
+          legacy[p.id] == (p.url, p.model) &&
+          p.title == defaults[p.id]?.title &&
+          p.protocol ==
+              (p.id == 'claude'
+                  ? AiProtocol.claude
+                  : p.id == 'gemini'
+                      ? AiProtocol.gemini
+                      : AiProtocol.openai))
+        p.copyWith(
+            model: defaults[p.id]!.defaultModel,
+            url: defaults[p.id]!.defaultUrl,
+            protocol:
+                p.id == 'openai' ? AiProtocol.openaiResponses : p.protocol)
+      else
+        p,
+    for (final id in ['qwen', 'grok'])
+      if (!existing.any((p) => p.id == id))
+        AiProvider(
+            id: id,
+            title: defaults[id]!.title,
+            logoAsset: defaults[id]!.logo,
+            url: defaults[id]!.defaultUrl,
+            model: defaults[id]!.defaultModel,
+            isBuiltin: true,
+            protocol:
+                id == 'grok' ? AiProtocol.openaiResponses : AiProtocol.openai),
+  ];
+}

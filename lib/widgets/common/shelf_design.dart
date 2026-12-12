@@ -2,15 +2,16 @@ import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:flutter/material.dart';
 
 class ShelfHeading extends StatelessWidget {
-  const ShelfHeading(this.label, {super.key, this.trailing});
+  const ShelfHeading(this.label, {super.key, this.trailing, this.inset = 20});
   final String label;
   final Widget? trailing;
+  final double inset;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 16, 14),
+      padding: EdgeInsetsDirectional.fromSTEB(inset, 14, inset, 14),
       child: Row(children: [
         Expanded(
             child: Text(label,

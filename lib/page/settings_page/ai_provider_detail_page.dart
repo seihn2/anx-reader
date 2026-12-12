@@ -149,7 +149,7 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
               decoration: InputDecoration(
                 labelText: l10n.settingsAiProviderUrl,
                 border: const OutlineInputBorder(),
-                helperText: _selectedProtocol.supportsModelListing
+                helperText: _selectedProtocol==AiProtocol.openai
                     ? l10n.settingsAiProviderUrlHint
                     : null,
               ),
@@ -179,7 +179,14 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
                 ],
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 8),
+            Text(l10n.builtinModels,style:Theme.of(context).textTheme.labelMedium),
+            Wrap(spacing:6,children:[
+              for(final id in modelSuggestions(_selectedProtocol,_urlController.text))
+                ChoiceChip(label:Text(id),selected:_modelController.text==id,showCheckmark:false,
+                  onSelected:(_)=>_modelController.text=id),
+            ]),
+            const SizedBox(height: 20),
 
             _buildAdvancedSettingsCard(context),
             const SizedBox(height: 16),
@@ -548,6 +555,7 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
     try {
       final models = await fetchAiModels(
         url: _urlController.text.trim(),
+        protocol: _selectedProtocol,
         apiKey: enabledKeys.first.key,
       );
 
@@ -695,4 +703,3 @@ class _AiProviderDetailPageState extends ConsumerState<AiProviderDetailPage> {
     );
   }
 }
-

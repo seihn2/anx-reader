@@ -1,3 +1,4 @@
+import 'package:anx_reader/service/ai/reading_study.dart';
 import 'package:anx_reader/widgets/common/shelf_design.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -221,6 +222,7 @@ Skill: $skill
 '''),
         ChatMessage.humanText(jsonEncode({
           'passage': widget.passage,
+          if (activeBookMemory().isNotEmpty) 'bookGlossary':activeBookMemory(),
           if (surroundingText != null && surroundingText.isNotEmpty)
             'surroundingText': surroundingText,
         })),

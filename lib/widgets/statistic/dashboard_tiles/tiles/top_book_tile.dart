@@ -47,14 +47,14 @@ class TopBookTile extends StatisticsDashboardTileBase {
         final seconds = entry.values.first;
 
         final TextStyle bookTitleStyle = const TextStyle(
-          fontSize: 20,
-          fontFamily: 'SourceHanSerif',
+          fontSize: 16,
+          height: 1.25,
           fontWeight: FontWeight.bold,
           overflow: TextOverflow.ellipsis,
         );
-        final TextStyle bookAuthorStyle = const TextStyle(
+        final TextStyle bookAuthorStyle = TextStyle(
           fontSize: 12,
-          color: Colors.grey,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           overflow: TextOverflow.ellipsis,
         );
         final TextStyle bookReadingTimeStyle = const TextStyle(
@@ -66,29 +66,22 @@ class TopBookTile extends StatisticsDashboardTileBase {
           children: [
             BookCover(
               book: book,
-              width: 120,
+              width: 94,
               radius: 10,
             ),
-            const SizedBox(width: 15),
+            const SizedBox(width: 12),
             Flexible(
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(book.title, style: bookTitleStyle),
+                    Text(book.title, maxLines: 2, style: bookTitleStyle),
                     const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: Text(book.author, style: bookAuthorStyle),
-                        ),
-                        Text(
-                            // getReadingTime(context),
-                            convertSeconds(seconds),
-                            textAlign: TextAlign.end,
-                            style: bookReadingTimeStyle),
-                      ],
-                    ),
+                    Text(book.author, maxLines: 1, style: bookAuthorStyle),
+                    const SizedBox(height: 8),
+                    FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(convertSeconds(seconds),
+                            style: bookReadingTimeStyle)),
                     const SizedBox(height: 10),
                     AsyncSkeletonWrapper(
                         asyncValue: ref.watch(
@@ -99,7 +92,8 @@ class TopBookTile extends StatisticsDashboardTileBase {
                           return ready
                               ? Expanded(
                                   child: Padding(
-                                    padding: const EdgeInsets.all(16.0),
+                                    padding: const EdgeInsets.only(
+                                        top: 6, bottom: 4),
                                     child: BookReadingChart(
                                       cumulativeValues:
                                           bookReadingData.readingTimes,

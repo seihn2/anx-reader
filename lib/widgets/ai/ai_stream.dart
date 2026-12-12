@@ -22,6 +22,7 @@ class AiStream extends ConsumerStatefulWidget {
     this.canCopy = true,
     this.regenerate = false,
     this.useAgent = false,
+    this.independent = false,
   });
 
   final PromptTemplatePayload prompt;
@@ -30,6 +31,7 @@ class AiStream extends ConsumerStatefulWidget {
   final bool canCopy;
   final bool regenerate;
   final bool useAgent;
+  final bool independent;
 
   @override
   AiStreamState createState() => AiStreamState();
@@ -52,6 +54,7 @@ class AiStreamState extends ConsumerState<AiStream> {
       config: widget.config,
       regenerate: regenerate,
       useAgent: widget.useAgent,
+      independent: widget.independent,
       ref: ref,
     );
   }

@@ -5,7 +5,7 @@ import 'package:anx_reader/widgets/common/anx_button.dart';
 import 'package:flutter/material.dart';
 
 /// A dialog that lets the user either type a model name manually or pick one
-/// from the auto-fetched list (OpenAI-compatible `/v1/models` endpoint only).
+/// from offline suggestions or a provider's live catalog.
 ///
 /// Returns the selected/entered model string, or `null` if cancelled.
 Future<String?> showModelPickerDialog({
@@ -71,6 +71,7 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
       final apiKey = widget.provider.currentApiKey ?? '';
       final models = await fetchAiModels(
         url: widget.provider.url,
+        protocol: widget.provider.protocol,
         apiKey: apiKey,
       );
       if (mounted) {
@@ -97,6 +98,9 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
+    final models = (_fetchedModels?.isNotEmpty ?? false)
+        ? _fetchedModels!
+        : modelSuggestions(widget.provider.protocol, widget.provider.url);
 
     return AlertDialog(
       title: Text(l10n.aiModelSwitchTitle),
@@ -118,7 +122,7 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
                       border: const OutlineInputBorder(),
                       isDense: true,
                     ),
-                    autofocus: !_canFetch,
+                    autofocus: false,
                   ),
                 ),
                 if (_canFetch) ...[
@@ -144,23 +148,22 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
               ),
 
             // Fetched model list
-            if (_fetchedModels != null && _fetchedModels!.isNotEmpty) ...[
+            if (models.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 12, bottom: 4),
                 child: Text(
-                  l10n.aiModelOrSelectBelow,
+                  (_fetchedModels?.isNotEmpty ?? false)
+                      ? l10n.aiModelOrSelectBelow
+                      : l10n.builtinModels,
                   style: theme.textTheme.bodySmall,
                 ),
               ),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.35,
-                ),
+              Flexible(
                 child: ListView.builder(
                   shrinkWrap: true,
-                  itemCount: _fetchedModels!.length,
+                  itemCount: models.length,
                   itemBuilder: (context, index) {
-                    final modelId = _fetchedModels![index];
+                    final modelId = models[index];
                     final isSelected = _controller.text == modelId;
                     return ListTile(
                       dense: true,
@@ -194,4 +197,3 @@ class _ModelPickerDialogState extends State<_ModelPickerDialog> {
     );
   }
 }
-

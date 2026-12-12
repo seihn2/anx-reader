@@ -247,13 +247,17 @@ class TotalReadTime extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment:CrossAxisAlignment.baseline,
+                textBaseline:TextBaseline.alphabetic,
                 children: [
+                  if(hours>0)...[
                   highlightDigit(
                     context,
                     L10n.of(context).commonHours(hours),
                     digitStyle,
                     textStyle,
                   ),
+                  const SizedBox(width:8),],
                   highlightDigit(
                     context,
                     L10n.of(context).commonMinutes(minutes),

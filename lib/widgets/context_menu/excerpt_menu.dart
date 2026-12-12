@@ -1,3 +1,5 @@
+import 'package:anx_reader/service/ai/reading_study.dart';
+import 'package:anx_reader/widgets/reading_page/reading_study_sheet.dart';
 import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/constants/note_annotations.dart';
 import 'package:anx_reader/dao/book_note.dart';
@@ -245,7 +247,8 @@ class ExcerptMenuState extends State<ExcerptMenu> {
     final l10n = L10n.of(context);
     final passage = widget.annoContent;
     final contextText = widget.contextText;
-    final source = epubPlayerKey.currentState?.book.title ?? '';
+    final book = epubPlayerKey.currentState?.book;
+    final source = book?.title ?? '';
     final prompts = Prefs()
         .userPrompts
         .where((prompt) => prompt.enabled)
@@ -269,6 +272,9 @@ class ExcerptMenuState extends State<ExcerptMenu> {
     widget.onClose();
     final action = await showModalBottomSheet<VoidCallback>(
       context: navigator.context,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(navigator.context).height * .8),
       useSafeArea: true,
       showDragHandle: true,
       builder: (sheetContext) => PointerInterceptor(
@@ -284,6 +290,48 @@ class ExcerptMenuState extends State<ExcerptMenu> {
                   () => openVocabulary(l10n.vocabularyLookup),
                 ),
               ),
+              ListTile(
+                leading: const Icon(Icons.find_in_page_outlined),
+                title: Text(l10n.contextDictionary),
+                onTap: () => Navigator.pop(
+                    sheetContext,
+                    () => openVocabulary(l10n.contextDictionary,
+                        skill:
+                            'Explain only the selected item in its actual sentence. Infer its base form, point to the contextual clue, contrast a misleading sense, and include the matching source sentence as the example.')),
+              ),
+              ListTile(
+                leading: const Icon(Icons.link_rounded),
+                title: Text(l10n.studyPhrases),
+                onTap: () => Navigator.pop(
+                    sheetContext,
+                    () => openVocabulary(l10n.studyPhrases,
+                        skill:
+                            'Extract only actual multiword expressions, phrasal verbs, idioms or collocations that occur in the selection or include the selected word in the surrounding sentence. Give their contextual meaning and the source example. Return no unrelated words.')),
+              ),
+              if (book != null) ...[
+                for (final step in [StudyStep.analysis, StudyStep.clue])
+                  ListTile(
+                    leading: Icon(step == StudyStep.analysis
+                        ? Icons.account_tree_outlined
+                        : Icons.layers_outlined),
+                    title: Text(step == StudyStep.analysis
+                        ? l10n.sentenceAnalysis
+                        : l10n.progressiveReading),
+                    onTap: () => Navigator.pop(
+                        sheetContext,
+                        () => showReadingStudy(navigator.context,
+                            first: step,
+                            text: passage,
+                            surrounding: contextText,
+                            book: book)),
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.bookmarks_outlined),
+                  title: Text(l10n.bookMemory),
+                  onTap: () => Navigator.pop(sheetContext,
+                      () => editBookMemory(navigator.context, book)),
+                ),
+              ],
               for (final prompt in prompts)
                 ListTile(
                   leading: Icon(

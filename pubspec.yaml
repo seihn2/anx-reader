@@ -2,7 +2,7 @@ name: anx_reader
 description: "An e-book reader."
 publish_to: 'none'
 
-version: 1.15.0+6356
+version: 1.15.0+6357
 
 environment:
   sdk: '>=3.5.2 <4.0.0'
@@ -27,6 +27,7 @@ dependencies:
   html: ^0.15.4
   flutter_html: ^3.0.0-beta.2
   archive: ^3.6.1
+  hashlib: 4.1.0
   flutter_inappwebview:
     git:
       url: https://github.com/Anxcye/flutter_inappwebview.git

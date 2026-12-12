@@ -1,3 +1,4 @@
+import { beforePage } from './before-page.js'
 console.log('book.js')
 console.log('AnxUA', navigator.userAgent)
 
@@ -1003,14 +1004,25 @@ const getCSS = ({ fontSize,
     ` : ''}
 
     ${!useBookStyles && fontName === 'book' ? `
-    /* Use the OS Japanese serif fallback, including for furigana and Japanese
-       translations inside a non-Japanese book. Do not replace code faces. */
-    :is(p, li, blockquote, dd, h1, h2, h3, h4, h5, h6, ruby, rt, rb, span[lang], div:not(:has(*:not(b, a, em, i, strong, u, span, ruby)))):lang(ja):not(pre *, code *),
-    ruby[data-ls-furigana], ruby[data-ls-furigana] rt {
-        font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", "MS PMincho", serif;
+    /* Keep the source, every translation and ruby in one family of book
+       faces. Language boundaries choose the correct regional Han glyphs. */
+    :where(body, p, li, dd, dt, blockquote, figcaption, h1, h2, h3, h4, h5, h6,
+           div, [*|lang], .translated-text > span, ruby, rb, rt):not(:where(
+             pre, pre *, code, code *, kbd, kbd *, samp, samp *, svg, svg *, math, math *
+           )) {
+        font-family: var(--ls-prose, serif);
     }
-    .translated-text:lang(ja) > [lang]:not(:lang(ja)) {
-        font-family: initial;
+    :where(body, [*|lang], .translated-text > span) {
+        --ls-prose: Georgia, "Noto Serif", "Times New Roman", serif;
+    }
+    :where(body, [*|lang], .translated-text > span):lang(zh) {
+        --ls-prose: "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
+    }
+    :where(body, [*|lang], .translated-text > span):is(:lang(zh-Hant), :lang(zh-TW), :lang(zh-HK), :lang(zh-MO)) {
+        --ls-prose: "Noto Serif CJK TC", "Noto Serif TC", "Source Han Serif TC", "Songti TC", PMingLiU, serif;
+    }
+    :where(body, [*|lang], .translated-text > span):lang(ja), ruby[data-ls-furigana] {
+        --ls-prose: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", "MS PMincho", serif;
     }
     ` : ''}
 
@@ -1656,19 +1668,7 @@ class Reader {
     return content
   }
 
-  getPreviousContent = (count = 2000) => {
-    let currentContainer = this.view.lastLocation?.range?.endContainer?.parentElement;
-    if (!currentContainer) return '';
-
-    let text = '';
-    while (text.length < count && currentContainer) {
-      text = currentContainer.textContent + text;
-      currentContainer = currentContainer.previousSibling;
-    }
-
-    return text;
-
-  }
+  getPreviousContent = count => beforePage(this.view, count)
 
   getSelection = () => {
     const selection = this.#doc.getSelection();

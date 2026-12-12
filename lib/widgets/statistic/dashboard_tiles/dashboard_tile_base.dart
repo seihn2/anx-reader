@@ -47,7 +47,7 @@ abstract class StatisticsDashboardTileBase {
             bottom: -20,
             right: -20,
             child: Opacity(
-              opacity: 0.1,
+              opacity: 0.045,
               child: Transform.rotate(
                 angle: -0.2,
                 child: buildCorner(context, ref),
@@ -56,7 +56,7 @@ abstract class StatisticsDashboardTileBase {
           ),
           Container(
             color: Colors.transparent,
-            padding: const EdgeInsets.all(6),
+            padding: EdgeInsets.all(metadata.columnSpan == 1 ? 9 : 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -64,6 +64,8 @@ abstract class StatisticsDashboardTileBase {
                 if (title.isNotEmpty)
                   Text(
                     title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 Expanded(

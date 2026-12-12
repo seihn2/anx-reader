@@ -74,18 +74,33 @@ class PeriodSummaryTile extends StatisticsDashboardTileBase {
               : statisticData.readingTime
                   .fold<int>(0, (sum, seconds) => sum + seconds);
           final formatted = convertSeconds(periodSeconds);
+          final ratio = totalSeconds <= 0
+              ? 0.0
+              : (periodSeconds / totalSeconds).clamp(0.0, 1.0).toDouble();
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(formatted, style: theme.textTheme.headlineSmall),
-              Text(
-                  '${(periodSeconds / totalSeconds * 100).toStringAsFixed(1)}%',
-                  style: theme.textTheme.labelMedium),
-              const Spacer(),
+              FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(l10nLocal.tilePeriodSummaryTitle,
+                      style: theme.textTheme.labelMedium)),
+              Expanded(
+                  child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(formatted,
+                                style: theme.textTheme.titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold)),
+                            const SizedBox(width: 10),
+                            Text('${(ratio * 100).toStringAsFixed(0)}%',
+                                style: theme.textTheme.labelMedium),
+                          ]))),
               LinearProgressIndicator(
-                value: periodSeconds == 0
-                    ? 0
-                    : (periodSeconds / totalSeconds).clamp(0, 1).toDouble(),
+                value: ratio,
                 minHeight: 6,
               ),
             ],

@@ -260,8 +260,9 @@ class FullTextTranslationConfig extends StatelessWidget {
                 child: Text(Prefs().fullTextTranslateFrom.getNative(context)),
               ),
             ),
-            const Icon(Icons.arrow_forward_ios),
+            const Icon(Icons.arrow_forward_rounded, size: 18),
             Expanded(
+              flex: 2,
               child: TextButton(
                 onPressed: () async {
                   final selected = {...Prefs().fullTextTranslateTargets};
@@ -313,38 +314,67 @@ class FullTextTranslationConfig extends StatelessWidget {
                   Prefs().fullTextTranslateTargets = targets;
                   setState();
                 },
-                child: Text(
-                  Prefs()
-                      .fullTextTranslateTargets
-                      .map((lang) => lang.nativeName)
-                      .join(' · '),
-                  textAlign: TextAlign.center,
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final lang in Prefs().fullTextTranslateTargets)
+                      Text(lang.nativeName,
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const Icon(Icons.add_rounded, size: 18),
+                  ],
                 ),
               ),
             ),
           ],
         ),
         const Divider(),
-        SwitchListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          title: Text(l10n.translationLookAhead),
-          subtitle: Text(l10n.translationLookAheadHint),
-          value: Prefs().translationLookAhead,
-          onChanged: (value) {
-            Prefs().translationLookAhead = value;
-            setState();
-          },
-        ),
-        if (Prefs().fullTextTranslateService == TranslateService.ai)
-          SwitchListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-            title: Text(l10n.translationUseContext),
-            subtitle: Text(l10n.translationUseContextHint),
-            value: Prefs().translationUseContext,
-            onChanged: (value) {
-              Prefs().translationUseContext = value;
-              setState();
-            },
+        for (final isContext in [
+          false,
+          if (Prefs().fullTextTranslateService == TranslateService.ai) true
+        ])
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(isContext ? l10n.contextScope : l10n.prefetchScope,
+                    style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 4),
+                DropdownButton<int>(
+                  isExpanded: true,
+                  value:
+                      isContext ? Prefs().contextChars : Prefs().prefetchChars,
+                  items: [
+                    for (final n in isContext
+                        ? [0, 480, 1200, 2400, 6000]
+                        : [0, 600, 1000, 2400, 6000])
+                      DropdownMenuItem(
+                          value: n,
+                          child: Text(
+                              n == 0
+                                  ? (isContext
+                                      ? l10n.noReference
+                                      : l10n.onScreenOnly)
+                                  : l10n.characterLimit(n),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis)),
+                  ],
+                  onChanged: (n) {
+                    if (n == null) return;
+                    if (isContext) {
+                      Prefs().contextChars = n;
+                    } else {
+                      Prefs().prefetchChars = n;
+                    }
+                    setState();
+                  },
+                ),
+                Text(isContext ? l10n.contextScopeHint : l10n.prefetchScopeHint,
+                    style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
           ),
         if (Prefs().fullTextTranslateService == TranslateService.ai)
           TextButton.icon(
