@@ -14,8 +14,14 @@ if (typeof window !== 'undefined') {
 }
 
 // Translation function that calls Flutter's translation service
-const translate = (text, sourceLanguage) =>
-  window.flutter_inappwebview.callHandler('translateParagraph', text, sourceLanguage)
+const translate = (text, sourceLanguage, previous) =>
+  window.flutter_inappwebview.callHandler('translateParagraph', text, sourceLanguage, previous)
+
+// A quick swipe should not start a paid request. Speculation is always relative
+// to the last visible source element, never to the last completed translation.
+const dwell = 260
+const lookAheadDelay = 1100
+const lookAheadLimit = 600
 
 export class Translator {
   #translationMode = TranslationMode.OFF
@@ -24,61 +30,122 @@ export class Translator {
   #observer = null
   #settings = null
   #revision = 0
-  #pending = new WeakSet()
+  #visible = new Set()
+  #neighbours = new WeakMap()
+  #failed = new WeakSet()
+  #cache = new Map()
+  #timer
+  #changedAt = 0
+  #busy = false
+  #lookAhead = true
   #furigana = new Furigana()
-  
+
   constructor() {
     this.#initializeObserver()
+    document.addEventListener('visibilitychange', this.#changed)
   }
 
   #initializeObserver() {
-    this.#observer = new IntersectionObserver(
-      (entries) => {
-        // console.log(`IntersectionObserver triggered with ${entries.length} entries`)
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            // console.log('Element intersecting, translating:', entry.target.tagName, entry.target.textContent?.substring(0, 30))
-            this.#translateElement(entry.target).catch(error => 
-              console.warn('Translation failed in observer:', error)
-            )
-          }
-        })
-      },
-      {
-        rootMargin: '1280px',
-        threshold: 0
+    // The implicit root clips through the iframe and the paginator on both
+    // axes. A paragraph in a different column is not on the current page.
+    this.#observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting, intersectionRect } of entries) {
+        if (isIntersecting && intersectionRect.width > 0 && intersectionRect.height > 0) {
+          this.#visible.add(target)
+        } else {
+          this.#visible.delete(target)
+          this.#failed.delete(target)
+        }
       }
-    )
+      this.#changed()
+    }, { rootMargin: '0px', threshold: [0, 0.001] })
   }
 
-  async setTranslationMode(mode, settings = this.#settings) {
-    if (!Object.values(TranslationMode).includes(mode)) {
-      console.warn(`Invalid translation mode: ${mode}`)
-      return
+  #changed = () => {
+    this.#changedAt = Date.now()
+    this.#schedule()
+  }
+
+  #active() {
+    return !document.hidden && (this.#translationMode === TranslationMode.BILINGUAL ||
+      this.#translationMode === TranslationMode.TRANSLATION_ONLY)
+  }
+
+  #schedule() {
+    clearTimeout(this.#timer)
+    if (this.#busy || !this.#active() || !this.#visible.size) return
+    this.#timer = setTimeout(() => this.#pump(),
+      Math.max(0, this.#changedAt + dwell - Date.now()))
+  }
+
+  #eligible(element) {
+    return element?.isConnected && element.ownerDocument.defaultView &&
+      !this.#translatedElements.has(element) && !this.#failed.has(element)
+  }
+
+  async #pump() {
+    if (!this.#active() || this.#busy) return
+    // Re-evaluate after every response. Added lines can push later paragraphs
+    // off screen, so taking a snapshot and Promise.all-ing it wastes requests.
+    const visible = [...this.#visible].filter(el =>
+      el.isConnected && el.ownerDocument.defaultView)
+    visible.sort((a, b) =>
+      this.#neighbours.get(a).index - this.#neighbours.get(b).index)
+    let target = visible.find(el => this.#eligible(el))
+    if (!target && visible.length && this.#lookAhead) {
+      const next = this.#neighbours.get(visible[visible.length - 1])?.next
+      if (!this.#eligible(next) || this.#visible.has(next)) return
+      const wait = this.#changedAt + lookAheadDelay - Date.now()
+      if (wait > 0) {
+        this.#timer = setTimeout(() => this.#pump(), wait)
+        return
+      }
+      if (!next.getClientRects().length || this.#source(next).length > lookAheadLimit) return
+      target = next
     }
-    
+    if (!target) return
+    this.#busy = true
+    try {
+      await this.#translateElement(target)
+    } finally {
+      this.#busy = false
+      // Let the browser recompute the intersection after laying out the result.
+      this.#changedAt = Math.max(this.#changedAt, Date.now() - dwell + 70)
+      this.#schedule()
+    }
+  }
+
+  #source(element) {
+    return this.#translatedElements.get(element)?.originalText ??
+      textWithoutReadings(element).trim()
+  }
+
+  #context(element) {
+    const parts = []
+    let previous = this.#neighbours.get(element)?.previous
+    for (let i = 0; previous && i < 2; i++) {
+      const text = this.#source(previous)
+      if (text) parts.unshift(text)
+      if (text.length >= 240) break
+      previous = this.#neighbours.get(previous)?.previous
+    }
+    return Array.from(parts.join('\n')).slice(-240).join('')
+  }
+
+  async setTranslationMode(mode, settings = this.#settings, lookAhead = this.#lookAhead) {
+    if (!Object.values(TranslationMode).includes(mode)) return
     const oldMode = this.#translationMode
     this.#translationMode = mode
-    const settingsChanged = settings !== this.#settings
-    if (settingsChanged) {
+    this.#lookAhead = lookAhead
+    if (settings !== this.#settings) {
       this.#settings = settings
       this.#resetTranslatedElements()
     }
-    
-    if (oldMode !== mode || settingsChanged) {
-      // console.log(`Translation mode changed from ${oldMode} to ${mode}`)
-      
-      if (mode === TranslationMode.OFF) {
-        // Turn off translation
-        this.#updateTranslationDisplay()
-      } else if (oldMode === TranslationMode.OFF || settingsChanged) {
-        // Turn on translation - force translate visible elements and wait for completion
-        await this.#forceTranslateVisibleElements()
-      } else {
-        // Just update display mode
-        this.#updateTranslationDisplay()
-      }
+    if (oldMode !== mode) {
+      this.#failed = new WeakSet()
+      this.#updateTranslationDisplay()
     }
+    this.#changed()
 
     // Re-render annotations after translation mode change (and after translation completion)
     if (window.reader && window.reader.annotationsByValue) {
@@ -104,12 +171,23 @@ export class Translator {
       console.warn('No document provided to observeDocument')
       return
     }
+    // Drop detached chapters so their DOM cannot accumulate over a long book.
+    for (const element of this.observedElements) {
+      if (!element.isConnected || !element.ownerDocument.defaultView) {
+        this.#observer.unobserve(element)
+        this.observedElements.delete(element)
+        this.#visible.delete(element)
+      }
+    }
     this.#furigana.observeDocument(doc)
         
     const textElements = this.#walkTextNodes(doc.body || doc.documentElement)
     // console.log(`Found ${textElements.length} text elements to observe`)
     
-    textElements.forEach(element => {
+    textElements.forEach((element, index) => {
+      this.#neighbours.set(element, {
+        index, previous: textElements[index - 1], next: textElements[index + 1]
+      })
       if (!this.observedElements.has(element)) {
         this.#observer.observe(element)
         this.observedElements.add(element)
@@ -129,7 +207,9 @@ export class Translator {
       this.#restoreOriginalText(element)
     })
     this.#translatedElements = new WeakMap()
-    this.#pending = new WeakSet()
+    this.#failed = new WeakSet()
+    this.#cache.clear()
+    clearTimeout(this.#timer)
     this.#revision++
   }
 
@@ -139,6 +219,7 @@ export class Translator {
     // Clear observer
     this.#observer.disconnect()
     this.observedElements.clear()
+    this.#visible.clear()
     
     // Reinitialize observer
     this.#initializeObserver()
@@ -157,10 +238,17 @@ export class Translator {
         }
         
         // Skip translation elements
-        if (child.classList.contains('translated-text')) {
+        if (child.classList.contains('translated-text') || child.hidden || child.matches('rt, rp')) {
           continue
         }
         
+        // Never send a whole chapter because its container also has a label.
+        if (Array.from(child.children).some(el =>
+          el.matches('p, section, article, li, ul, ol, blockquote, h1, h2, h3, h4, h5, h6, div'))) {
+          walk(child, depth + 1)
+          continue
+        }
+
         const hasDirectText = Array.from(child.childNodes).some(node => {
           if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) {
             return true
@@ -186,34 +274,28 @@ export class Translator {
   }
 
   async #translateElement(element) {
-    if (this.#translationMode === TranslationMode.OFF) return
-    if (this.#translatedElements.has(element) || this.#pending.has(element)) return
-    
-    const text = textWithoutReadings(element).trim()
-    if (!text) return
-    
-    const pending = this.#pending
     const revision = this.#revision
-    pending.add(element)
     try {
-      const sourceLanguage = element.closest('[lang], [xml\\:lang]')
-      const language = sourceLanguage?.getAttribute('lang')
-        || sourceLanguage?.getAttribute('xml:lang') || ''
-      const translations = await translate(text, language)
-      if (revision !== this.#revision || !element.isConnected) return
-      if (!Array.isArray(translations) || translations.length === 0) return
-      
-      // Mark as translated to prevent re-processing
-      this.#translatedElements.set(element, {
-        originalText: text,
-        translations
-      })
-      
+      const text = this.#source(element)
+      if (!text) return
+      const source = element.closest('[lang], [xml\\:lang]')
+      const language = source?.getAttribute('lang') || source?.getAttribute('xml:lang') || ''
+      const context = this.#context(element)
+      const key = JSON.stringify([language, context, text])
+      const translations = this.#cache.get(key) || await translate(text, language, context)
+      if (revision !== this.#revision) return
+      if (!Array.isArray(translations) || !translations.some(t => t?.text?.trim())) return
+      this.#cache.set(key, translations)
+      if (this.#cache.size > 120) this.#cache.delete(this.#cache.keys().next().value)
+      if (!element.isConnected || !element.ownerDocument.defaultView) return
+      this.#translatedElements.set(element, { originalText: text, translations })
       this.#applyTranslation(element, translations)
     } catch (error) {
       console.warn('Translation failed:', error)
     } finally {
-      pending.delete(element)
+      // An empty response or a missing API key must not create a retry loop.
+      if (revision === this.#revision && !this.#translatedElements.has(element))
+        this.#failed.add(element)
     }
   }
 
@@ -339,39 +421,6 @@ export class Translator {
     element.classList.remove('translation-source-hidden')
   }
 
-  async #forceTranslateVisibleElements() {
-    // console.log('Force translating visible elements')
-    
-    const translationPromises = []
-    
-    // Find elements in viewport and translate them immediately
-    this.observedElements.forEach(element => {
-      const rect = element.getBoundingClientRect()
-      const isVisible = rect.top < window.innerHeight && rect.bottom > 0
-      
-      if (isVisible && !this.#translatedElements.has(element)) {
-        // console.log('Force translating visible element:', element)
-        const translationPromise = this.#translateElement(element).catch(error => {
-          console.warn('Force translation failed:', error)
-        })
-        translationPromises.push(translationPromise)
-      } else if (isVisible && this.#translatedElements.has(element)) {
-        // Element already translated, just update display
-        const translationWrapper = element.querySelector('.translated-text')
-        if (translationWrapper) {
-          this.#updateElementDisplay(element, translationWrapper)
-        }
-      }
-    })
-    
-    // Wait for all visible translations to complete
-    if (translationPromises.length > 0) {
-      // console.log(`Waiting for ${translationPromises.length} translations to complete`)
-      await Promise.allSettled(translationPromises)
-      // console.log('All visible translations completed')
-    }
-  }
-
   #updateTranslationDisplay() {
     // console.log('Updating translation display for mode:', this.#translationMode, 'Elements:', this.observedElements.size)
     this.observedElements.forEach(element => {
@@ -386,6 +435,7 @@ export class Translator {
   }
 
   destroy() {
+    document.removeEventListener('visibilitychange', this.#changed)
     this.clearTranslations()
     this.#furigana.destroy()
     this.#observer = null

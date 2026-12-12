@@ -6,6 +6,8 @@ import 'package:anx_reader/config/shared_preference_provider.dart';
 import 'package:anx_reader/dao/book.dart';
 import 'package:anx_reader/dao/book_note.dart';
 import 'package:anx_reader/enums/lang_list.dart';
+import 'package:anx_reader/enums/ai_prompts.dart';
+import 'package:anx_reader/service/translate/index.dart' show TranslateService;
 import 'package:anx_reader/enums/page_turn_mode.dart';
 import 'package:anx_reader/enums/reading_info.dart';
 import 'package:anx_reader/enums/translation_mode.dart';
@@ -146,14 +148,20 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
   void setTranslationMode(TranslationModeEnum mode) {
     final options = jsonEncode([
       Prefs().fullTextTranslateFrom.code,
-      Prefs().fullTextTranslateTargets.map((language) => language.code).toList(),
+      Prefs()
+          .fullTextTranslateTargets
+          .map((language) => language.code)
+          .toList(),
       Prefs().fullTextTranslateService.name,
       Prefs().fullTextTranslationNotes,
+      Prefs().translationUseContext,
+      Prefs().getAiPrompt(AiPrompts.fullTextTranslate),
+      Prefs().selectedAiService,
     ]);
     final signature = sha256.convert(utf8.encode(options)).toString();
     webViewController.execute('''
       if (typeof reader !== 'undefined' && typeof reader.view !== 'undefined' && reader.view.setTranslationMode) {
-        reader.view.setTranslationMode('${mode.code}', '$signature');
+        reader.view.setTranslationMode('${mode.code}', '$signature', ${Prefs().translationLookAhead});
       }
       ''');
   }
@@ -702,9 +710,7 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
           bookmarkCfi = location['bookmark']['cfi'] ?? '';
           writingMode = WritingModeEnum.fromCode(location['writingMode'] ?? '');
         });
-        ref
-            .read(currentReadingProvider.notifier)
-            .update(
+        ref.read(currentReadingProvider.notifier).update(
               cfi: cfi,
               percentage: percentage,
               chapterTitle: chapterTitle,
@@ -801,9 +807,8 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
         String cfi = annotation['annotation']['value'];
         String note = annotation['annotation']['note'];
         final rawContextText = annotation['contextText']?.toString();
-        _lastSelectionContextText = (rawContextText?.trim().isEmpty ?? true)
-            ? null
-            : rawContextText;
+        _lastSelectionContextText =
+            (rawContextText?.trim().isEmpty ?? true) ? null : rawContextText;
         double left = (annotation['pos']['left'] as num).toDouble();
         double top = (annotation['pos']['top'] as num).toDouble();
         double right = (annotation['pos']['right'] as num).toDouble();
@@ -942,9 +947,14 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
         final text = args[0] as String;
         final service = Prefs().fullTextTranslateService;
         final from = Prefs().fullTextTranslateFrom;
-        final documentLanguage = args.length > 1 && args[1] is String
-            ? args[1] as String
-            : '';
+        final documentLanguage =
+            args.length > 1 && args[1] is String ? args[1] as String : '';
+        final previous = service == TranslateService.ai &&
+                Prefs().translationUseContext &&
+                args.length > 2 &&
+                args[2] is String
+            ? args[2] as String
+            : null;
         final sourceLanguage = from == LangListEnum.auto
             ? documentLanguage.toLowerCase()
             : from.code.toLowerCase();
@@ -961,6 +971,7 @@ class EpubPlayerState extends ConsumerState<EpubPlayer>
                 text,
                 from,
                 target,
+                contextText: previous,
                 isFullText: true,
               );
               return {'language': target.code, 'text': result};

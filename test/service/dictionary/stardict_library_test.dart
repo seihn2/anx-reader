@@ -83,7 +83,8 @@ void main() {
     expect((await library.lookup('run')).first.source, 'b');
   });
 
-  test('catalog installs keep existing dictionaries and reject duplicates', () async {
+  test('catalog installs keep existing dictionaries and reject duplicates',
+      () async {
     final directory = Directory(path.join(workspace.path, 'library'));
     await directory.create();
     final v1 = await databaseFactoryFfi.openDatabase(
@@ -150,6 +151,40 @@ void main() {
     expect(await library.list(), isEmpty);
   });
 
+  test('verb candidates resolve to real entries from an imported dictionary',
+      () async {
+    const forms = {
+      '食べていました': '食べる',
+      '読んだ': '読む',
+      '行った': '行く',
+      '書きませんでした': '書く',
+      '話した': '話す',
+      '泳いで': '泳ぐ',
+      '待たない': '待つ',
+      '勉強しました': '勉強する',
+      '来ました': '来る',
+      'went': 'go',
+      'written': 'write',
+      'perched': 'perch',
+      'running': 'run',
+      'mangeaient': 'manger',
+      'finissons': 'finir',
+      'vendait': 'vendre',
+      'étaient': 'être',
+      'allées': 'aller',
+      'j’écris': 'écrire',
+      'parlerons': 'parler',
+    };
+    final files =
+        await _fixture(workspace, 'verbs', extra: forms.values.toSet());
+    await library.importFiles(files.map((f) => f.path).toList());
+    for (final form in forms.entries) {
+      final results = await library.lookup(form.key);
+      expect(results.map((e) => e.term), contains(form.value),
+          reason: form.key);
+    }
+  });
+
   test('reads mixed StarDict fields and leaves only safe visible text', () {
     final bytes = Uint8List.fromList([
       ...utf8.encode(
@@ -167,6 +202,7 @@ Future<List<File>> _fixture(
   Directory directory,
   String name, {
   bool wideOffsets = false,
+  Set<String> extra = const {},
 }) async {
   final data = BytesBuilder();
   final index = BytesBuilder();
@@ -175,6 +211,8 @@ Future<List<File>> _fixture(
     ('go', 'gəʊ', 'to move'),
     ('run', 'rʌn', 'to move quickly'),
     ('猫', 'ねこ', 'cat'),
+    for (final term in extra.where((term) => term != 'run' && term != 'go'))
+      (term, '', 'verb'),
   ]) {
     final definition = utf8.encode(row.$2 + '\x00' + row.$3);
     final fields = ByteData(offsetBytes + 4);
@@ -194,7 +232,7 @@ Future<List<File>> _fixture(
     "StarDict's dict ifo file\n"
             'version=3.0.0\n'
             'bookname=$name\n'
-            'wordcount=3\n'
+            'wordcount=${3 + extra.difference({'run', 'go'}).length}\n'
             'synwordcount=1\n'
             'idxfilesize=' +
         index.length.toString() +

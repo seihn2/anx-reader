@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:anx_reader/models/vocabulary_entry.dart';
+import 'package:anx_reader/service/dictionary/verb_forms.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
 
@@ -25,9 +26,8 @@ class StarDictInfo {
     for (final line in lines.skip(1)) {
       final separator = line.indexOf('=');
       if (separator > 0) {
-        fields[line.substring(0, separator).trim()] = line
-            .substring(separator + 1)
-            .trim();
+        fields[line.substring(0, separator).trim()] =
+            line.substring(separator + 1).trim();
       }
     }
     final version = fields['version'];
@@ -264,5 +264,7 @@ List<String> starDictFallbacks(String query) {
       }
     }
   }
+  candidates.addAll(verbForms(token));
+  candidates.remove(query);
   return candidates.where((candidate) => candidate.isNotEmpty).toList();
 }

@@ -868,6 +868,10 @@ const getCSS = ({ fontSize,
   codeHighlightTheme
 }) => {
 
+  const automatic = !textAlign || textAlign === 'auto'
+  // Do not stretch a handful of Latin words across a phone screen. Keep
+  // explicit alignment preferences and apply language rules per translated line.
+  const alignment = automatic ? 'start' : textAlign
   const fontFamily = fontName === 'book' ? '' :
     fontName === 'system' ? 'font-family: system-ui !important;' :
       `font-family: ${fontName} !important;`
@@ -939,34 +943,36 @@ const getCSS = ({ fontSize,
     }
 
     * {
-        // line-height: ${spacing}em !important;
         ${fontFamily}
     }
 
     ${useBookStyles ? '' : `
+    h1, h2, h3, h4, h5, h6 {
+        line-height: 1.3 !important;
+        margin-block: .95em .55em !important;
+        text-wrap: balance;
+        break-after: avoid;
+    }
+    body > :is(h1, h2, h3, h4, h5, h6):first-child {
+        margin-block-start: .15em !important;
+    }
     h1 { 
         font-size: calc(2em * ${headingFontSize}) !important; 
-        line-height: ${spacing} !important;
     }
     h2 { 
         font-size: calc(1.5em * ${headingFontSize}) !important; 
-        line-height: ${spacing} !important;
     }
     h3 { 
         font-size: calc(1.17em * ${headingFontSize}) !important; 
-        line-height: ${spacing} !important;
     }
     h4 { 
         font-size: calc(1em * ${headingFontSize}) !important; 
-        line-height: ${spacing} !important;
     }
     h5 { 
         font-size: calc(0.83em * ${headingFontSize}) !important; 
-        line-height: ${spacing} !important;
     }
     h6 { 
         font-size: calc(0.67em * ${headingFontSize}) !important; 
-        line-height: ${spacing} !important;
     }
     `}
 
@@ -974,7 +980,7 @@ const getCSS = ({ fontSize,
         color: ${fontColor} !important;
         ${useBookStyles ? '' : `line-height: ${spacing} !important;`}
         ${useBookStyles ? '' : `font-weight: ${fontWeight} !important;`}
-        ${useBookStyles ? '' : `text-align: ${textAlign === 'auto' ? (justify ? 'justify' : 'start') : textAlign};`}
+        ${useBookStyles ? '' : `text-align: ${alignment};`}
         ${useBookStyles || textIndent < 0 ? '' : 'text-indent: ' + textIndent + 'em !important;'}
         -webkit-hyphens: ${hyphenate ? 'auto' : 'manual'};
         hyphens: ${hyphenate ? 'auto' : 'manual'};
@@ -986,6 +992,27 @@ const getCSS = ({ fontSize,
         ${useBookStyles ? '' : `margin-block-start: ${paragraphSpacing / 2}em !important;`}
         ${useBookStyles ? '' : `margin-block-end: ${paragraphSpacing / 2}em !important;`}
     }
+
+    ${!useBookStyles && automatic ? `
+    .translated-text > [lang] { text-align: start; }
+    ${justify ? `
+    :is(p, li, blockquote, dd, div:not(:has(*:not(b, a, em, i, strong, u, span))), font):is(:lang(zh), :lang(ja), :lang(ko)):not([align], .anx-text-center),
+    .translated-text > :is(:lang(zh), :lang(ja), :lang(ko)) {
+        text-align: justify;
+    }` : ''}
+    ` : ''}
+
+    ${!useBookStyles && fontName === 'book' ? `
+    /* Use the OS Japanese serif fallback, including for furigana and Japanese
+       translations inside a non-Japanese book. Do not replace code faces. */
+    :is(p, li, blockquote, dd, h1, h2, h3, h4, h5, h6, ruby, rt, rb, span[lang], div:not(:has(*:not(b, a, em, i, strong, u, span, ruby)))):lang(ja):not(pre *, code *),
+    ruby[data-ls-furigana], ruby[data-ls-furigana] rt {
+        font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", "MS PMincho", serif;
+    }
+    .translated-text:lang(ja) > [lang]:not(:lang(ja)) {
+        font-family: initial;
+    }
+    ` : ''}
 
     .anx-text-center,
     [align="center"],

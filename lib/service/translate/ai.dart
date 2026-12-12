@@ -6,6 +6,7 @@ import 'package:anx_reader/service/ai/index.dart';
 import 'package:anx_reader/service/config/config_item.dart';
 import 'package:anx_reader/service/translate/index.dart';
 import 'package:anx_reader/widgets/ai/ai_stream.dart';
+import 'package:anx_reader/utils/ai_reasoning_parser.dart';
 import 'package:flutter/material.dart';
 
 class AiTranslateProvider extends TranslateServiceProvider {
@@ -33,6 +34,7 @@ class AiTranslateProvider extends TranslateServiceProvider {
             text,
             mapLanguageCode(to),
             mapLanguageCode(from),
+            contextText: contextText,
           )
         : generatePromptTranslate(
             text,
@@ -61,6 +63,7 @@ class AiTranslateProvider extends TranslateServiceProvider {
               text,
               mapLanguageCode(to),
               mapLanguageCode(from),
+              contextText: contextText,
             )
           : generatePromptTranslate(
               text,
@@ -71,11 +74,17 @@ class AiTranslateProvider extends TranslateServiceProvider {
 
       final messages = payload.buildMessages();
 
-      await for (final result
-          in aiGenerateStream(messages, regenerate: false)) {
-        yield result;
+      await for (final result in aiGenerateStream(messages,
+          regenerate: false, independent: isFullText)) {
+        if (isFullText && result.startsWith('Error: ')) {
+          throw StateError('AI translation failed');
+        }
+        yield isFullText
+            ? splitReasoningEnvelope(result).answerContent
+            : result;
       }
     } catch (e) {
+      if (isFullText) rethrow;
       yield L10n.of(navigatorKey.currentContext!).translateError + e.toString();
     }
   }

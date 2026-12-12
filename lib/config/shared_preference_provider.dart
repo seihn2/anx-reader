@@ -679,6 +679,20 @@ class Prefs extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get translationLookAhead =>
+      prefs.getBool('translationLookAhead') ?? true;
+  set translationLookAhead(bool value) {
+    prefs.setBool('translationLookAhead', value);
+    notifyListeners();
+  }
+
+  bool get translationUseContext =>
+      prefs.getBool('translationUseContext') ?? true;
+  set translationUseContext(bool value) {
+    prefs.setBool('translationUseContext', value);
+    notifyListeners();
+  }
+
   String get fullTextTranslationNotes =>
       prefs.getString('fullTextTranslationNotes') ?? '';
 

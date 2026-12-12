@@ -295,17 +295,14 @@ class _ReadingMoreSettingsState extends State<ReadingMoreSettings> {
                       SegmentButtonItem(
                         label: L10n.of(context).readingPageOriginal,
                         value: TranslationModeEnum.off,
-                        icon: const Icon(Icons.translate_outlined),
                       ),
                       SegmentButtonItem(
                         label: L10n.of(context).translationOnly,
                         value: TranslationModeEnum.translationOnly,
-                        icon: const Icon(Icons.g_translate),
                       ),
                       SegmentButtonItem(
                         label: L10n.of(context).fullTextParallel,
                         value: TranslationModeEnum.bilingual,
-                        icon: const Icon(Icons.compare),
                       ),
                     ],
                     selected: {
@@ -623,8 +620,8 @@ class _ReadingMoreSettingsState extends State<ReadingMoreSettings> {
                         Prefs().codeHighlightTheme == CodeHighlightThemeEnum.off
                             ? 'off'
                             : Prefs().codeHighlightTheme.isLight
-                            ? 'light'
-                            : 'dark',
+                                ? 'light'
+                                : 'dark',
                       },
                       onSelectionChanged: (value) {
                         setState(() {

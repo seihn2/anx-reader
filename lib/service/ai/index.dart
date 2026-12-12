@@ -48,6 +48,7 @@ Stream<String> aiGenerateStream(
   Map<String, String>? config,
   bool regenerate = false,
   bool useAgent = false,
+  bool independent = false,
   WidgetRef? ref,
 }) {
   if (useAgent) {
@@ -56,6 +57,7 @@ Stream<String> aiGenerateStream(
   LangchainAiRegistry registry = LangchainAiRegistry(ref);
 
   return _generateStream(
+      runner: independent ? CancelableLangchainRunner() : _runner,
       messages: messages,
       identifier: identifier,
       overrideConfig: config,
@@ -74,6 +76,7 @@ Stream<String> _generateStream({
   Map<String, String>? overrideConfig,
   required bool regenerate,
   required bool useAgent,
+  required CancelableLangchainRunner runner,
   required LangchainAiRegistry registry,
 }) async* {
   AnxLog.info('aiGenerateStream called identifier: $identifier');
@@ -112,6 +115,7 @@ Stream<String> _generateStream({
 
           await _throttleIfNeeded();
           yield* _executeStream(
+            runner: runner,
             model: model,
             pipeline: pipeline,
             sanitizedMessages: sanitizedMessages,
@@ -179,6 +183,7 @@ Stream<String> _generateStream({
 
             await _throttleIfNeeded();
             yield* _executeStream(
+              runner: runner,
               model: model,
               pipeline: pipeline,
               sanitizedMessages: sanitizedMessages,
@@ -233,6 +238,7 @@ Stream<String> _generateStream({
 
   await _throttleIfNeeded();
   yield* _executeStream(
+    runner: runner,
     model: model,
     pipeline: pipeline,
     sanitizedMessages: sanitizedMessages,
@@ -246,6 +252,7 @@ Stream<String> _executeStream({
   required LangchainPipeline pipeline,
   required List<ChatMessage> sanitizedMessages,
   required bool useAgent,
+  required CancelableLangchainRunner runner,
 }) async* {
   Stream<String> stream;
   if (useAgent) {
@@ -265,7 +272,7 @@ Stream<String> _executeStream({
         .sublist(0, sanitizedMessages.length - 1)
         .toList(growable: false);
 
-    stream = _runner.streamAgent(
+    stream = runner.streamAgent(
       model: model,
       tools: tools,
       history: historyMessages,
@@ -274,7 +281,7 @@ Stream<String> _executeStream({
     );
   } else {
     final prompt = PromptValue.chat(sanitizedMessages);
-    stream = _runner.stream(model: model, prompt: prompt);
+    stream = runner.stream(model: model, prompt: prompt);
   }
 
   var buffer = '';
@@ -374,4 +381,3 @@ String? _latestUserMessage(List<ChatMessage> messages) {
   }
   return null;
 }
-

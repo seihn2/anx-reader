@@ -1,3 +1,15 @@
+## 1.15.0+6356
+- Translate visible paragraphs as you read. Both short look-ahead and limited AI context can be turned off in Translation settings.
+- Offline lookup tries common Japanese, English and French verb forms when no exact headword matches.
+- Beta 4 keeps natural word spacing in English and French when alignment is set to Auto.
+- Japanese passages and furigana now prefer the system Mincho typeface. Custom fonts and original book styles remain available.
+- More compact chapter headings and updated default margins and line spacing. Your saved reading settings are preserved.
+- 全文翻译跟随阅读位置，在翻译设置里可分别关闭提前翻译和 AI 参考前文。
+- 离线查词支持部分日英法动词变形。原词未命中时，会尝试在已安装的词典里查找原形。
+- Beta 4 在自动对齐时让英文、法文自然换行，减少短行里过大的单词间距。
+- 日文和假名优先使用系统明朝体，保留手选字体和书籍原始样式选项。
+- 收紧章节标题留白，调整默认页边距和行距。已保存的阅读设置会继续生效。
+
 ## 1.15.0+6355
 - LingoShelf Beta 3 brings a new violet theme with light and dark modes.
 - Select a word to look it up, translate it, or run an AI skill. Expand long translations without starting over.

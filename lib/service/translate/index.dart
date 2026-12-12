@@ -105,7 +105,8 @@ abstract class TranslateServiceProvider {
     String? contextText,
     bool isFullText = false,
   }) async {
-    const int maxRetries = 2;
+    // Do not repeat a paid request automatically for every failed paragraph.
+    final maxRetries = isFullText && service == TranslateService.ai ? 0 : 2;
 
     for (int attempt = 0; attempt <= maxRetries; attempt++) {
       try {

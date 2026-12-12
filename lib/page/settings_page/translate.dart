@@ -302,7 +302,7 @@ class FullTextTranslationConfig extends StatelessWidget {
                             onPressed: selected.isEmpty
                                 ? null
                                 : () =>
-                                      Navigator.pop(context, selected.toList()),
+                                    Navigator.pop(context, selected.toList()),
                             child: Text(l10n.commonSave),
                           ),
                         ],
@@ -314,7 +314,8 @@ class FullTextTranslationConfig extends StatelessWidget {
                   setState();
                 },
                 child: Text(
-                  Prefs().fullTextTranslateTargets
+                  Prefs()
+                      .fullTextTranslateTargets
                       .map((lang) => lang.nativeName)
                       .join(' · '),
                   textAlign: TextAlign.center,
@@ -323,6 +324,28 @@ class FullTextTranslationConfig extends StatelessWidget {
             ),
           ],
         ),
+        const Divider(),
+        SwitchListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+          title: Text(l10n.translationLookAhead),
+          subtitle: Text(l10n.translationLookAheadHint),
+          value: Prefs().translationLookAhead,
+          onChanged: (value) {
+            Prefs().translationLookAhead = value;
+            setState();
+          },
+        ),
+        if (Prefs().fullTextTranslateService == TranslateService.ai)
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+            title: Text(l10n.translationUseContext),
+            subtitle: Text(l10n.translationUseContextHint),
+            value: Prefs().translationUseContext,
+            onChanged: (value) {
+              Prefs().translationUseContext = value;
+              setState();
+            },
+          ),
         if (Prefs().fullTextTranslateService == TranslateService.ai)
           TextButton.icon(
             icon: const Icon(Icons.edit_outlined),
