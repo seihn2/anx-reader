@@ -6,6 +6,8 @@ import 'package:anx_reader/widgets/context_menu/excerpt_menu.dart';
 import 'package:anx_reader/widgets/context_menu/reader_note_menu.dart';
 import 'package:anx_reader/widgets/context_menu/search_menu.dart';
 import 'package:anx_reader/widgets/context_menu/translation_menu.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
@@ -87,7 +89,7 @@ Future<void> showContextMenu(
 
   playerKey.contextMenuEntry = OverlayEntry(
     builder: (context) {
-      return _ContextMenuOverlay(
+      final card = _ContextMenuOverlay(
         axis: axis,
         selectionRect: selectionRect,
         viewportRect: viewportRect,
@@ -98,6 +100,28 @@ Future<void> showContextMenu(
         contextText: contextText,
         onClose: onClose,
         showTranslationDefault: !isNewNote && Prefs().autoTranslateSelection,
+      );
+      // The book can be in night mode independently of the app.
+      final background = int.tryParse(
+        playerKey.backgroundColor ?? '',
+        radix: 16,
+      );
+      if (background == null ||
+          Prefs().eInkMode ||
+          Theme.of(context).brightness == Brightness.dark ||
+          ThemeData.estimateBrightnessForColor(Color(background)) !=
+              Brightness.dark) {
+        return card;
+      }
+      return Theme(
+        data: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: Prefs().themeColor,
+            brightness: Brightness.dark,
+            surfaceContainer: const Color(0xFF23212B),
+          ),
+        ),
+        child: card,
       );
     },
   );
@@ -124,16 +148,22 @@ class SelectionLayout extends SingleChildLayoutDelegate {
   final bool showResult;
   final bool footnote;
   static const double gap = 10;
+  // Android draws its native text selection handles below the range.
+  double get lowerGap =>
+      axis == Axis.horizontal && defaultTargetPlatform == TargetPlatform.android
+          ? 36
+          : gap;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final width = math.min(bounds.width, expanded ? 720.0 : 500.0);
-    final openSide =
-        math.max(selection.top - bounds.top, bounds.bottom - selection.bottom) -
-            gap;
+    final openSide = math.max(
+      selection.top - bounds.top - gap,
+      bounds.bottom - selection.bottom - lowerGap,
+    );
     final limit = math.min(bounds.height, footnote ? 380.0 : 620.0);
     final naturalHeight = axis == Axis.horizontal
-        ? openSide.clamp(math.min(288.0, limit), limit).toDouble()
+        ? openSide.clamp(math.min(240.0, limit), limit).toDouble()
         : limit;
     return BoxConstraints(
       minWidth: width,
@@ -154,12 +184,12 @@ class SelectionLayout extends SingleChildLayoutDelegate {
       double extent,
       bool anchored,
     ) {
-      final before = start - min;
-      final after = max - end;
+      final before = start - min - gap;
+      final after = max - end - lowerGap;
       final preferred = !anchored
           ? (start + end - extent) / 2
-          : after >= extent + gap || after >= before
-              ? end + gap
+          : after >= extent || after >= before
+              ? end + lowerGap
               : start - extent - gap;
       return preferred.clamp(min, math.max(min, max - extent));
     }
@@ -231,6 +261,20 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
   bool _noteCreated = false;
   bool _search = false;
   bool _expanded = false;
+  bool _detached = false;
+
+  void _toggleExpanded() {
+    if (!_detached && defaultTargetPlatform == TargetPlatform.android) {
+      // Native handles float above Flutter, including above an expanded card.
+      // The selected text, CFI and context already belong to this overlay.
+      final player = epubPlayerKey.currentState;
+      player?.setSelectionClearLocked(true);
+      player?.webViewController.execute('clearSelection()');
+      _detached = true;
+    }
+    setState(() => _expanded = !_expanded);
+  }
+
   String _query = '';
 
   @override
@@ -254,7 +298,9 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
       _search = search;
       if (query != null) _query = query;
     });
-    epubPlayerKey.currentState?.setSelectionClearLocked(note || search);
+    epubPlayerKey.currentState?.setSelectionClearLocked(
+      _detached || note || search,
+    );
   }
 
   Future<void> _openNote(int id) async {
@@ -300,104 +346,116 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
     );
     final result = _translate || _search || _note;
     return Positioned.fill(
-      child: CustomSingleChildLayout(
-        delegate: SelectionLayout(
-          bounds: bounds,
-          selection: widget.selectionRect,
-          axis: widget.axis,
-          expanded: _expanded,
-          showResult: result,
-          footnote: widget.footnote,
-        ),
-        child: PointerInterceptor(
-          child: DecoratedBox(
-            decoration: decoration,
-            child: Material(
-              color: Colors.transparent,
-              borderRadius: decoration.borderRadius as BorderRadius,
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Offstage(
-                    offstage: _expanded || (result && bounds.height < 175),
-                    child: ExcerptMenu(
-                      annoCfi: widget.annoCfi,
-                      annoContent: widget.annoContent,
-                      contextText: widget.contextText,
-                      id: widget.annoId,
-                      onClose: widget.onClose,
-                      footnote: widget.footnote,
-                      translating: _translate,
-                      toggleTranslationMenu: () =>
-                          _show(translate: !_translate),
-                      toggleReaderNoteMenu: ({show}) =>
-                          _show(note: show ?? !_note),
-                      toggleSearchMenu: ({show, query}) =>
-                          _show(search: show ?? !_search, query: query),
-                      openReaderNoteMenu: _openNote,
-                      onNoteCreated: (id) {
-                        if (mounted) setState(() => _noteId = id);
-                      },
-                    ),
-                  ),
-                  if (result && !_expanded && bounds.height >= 175)
-                    const Divider(height: 1),
-                  if (_translate)
-                    Flexible(
-                      key: const ValueKey('translation'),
-                      child: Row(
-                        children: [
-                          TranslationMenu(
-                            content: widget.annoContent,
-                            contextText: widget.contextText,
-                            expanded: _expanded,
-                            onExpand: () =>
-                                setState(() => _expanded = !_expanded),
-                            onClose: widget.onClose,
-                          ),
-                        ],
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (_detached)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onClose,
+            ),
+          CustomSingleChildLayout(
+            key: const ValueKey('selection-layout'),
+            delegate: SelectionLayout(
+              bounds: bounds,
+              selection: widget.selectionRect,
+              axis: widget.axis,
+              expanded: _expanded,
+              showResult: result,
+              footnote: widget.footnote,
+            ),
+            child: PointerInterceptor(
+              child: DecoratedBox(
+                decoration: decoration,
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: decoration.borderRadius as BorderRadius,
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Offstage(
+                        offstage: _expanded || (result && bounds.height < 175),
+                        child: ExcerptMenu(
+                          annoCfi: widget.annoCfi,
+                          annoContent: widget.annoContent,
+                          contextText: widget.contextText,
+                          id: widget.annoId,
+                          onClose: widget.onClose,
+                          footnote: widget.footnote,
+                          translating: _translate,
+                          toggleTranslationMenu: () =>
+                              _show(translate: !_translate),
+                          toggleReaderNoteMenu: ({show}) =>
+                              _show(note: show ?? !_note),
+                          toggleSearchMenu: ({show, query}) =>
+                              _show(search: show ?? !_search, query: query),
+                          openReaderNoteMenu: _openNote,
+                          onNoteCreated: (id) {
+                            if (mounted) setState(() => _noteId = id);
+                          },
+                        ),
                       ),
-                    ),
-                  if (_noteCreated)
-                    Flexible(
-                        flex: _note ? 1 : 0,
-                        child: Offstage(
-                          offstage: !_note,
+                      if (result && !_expanded && bounds.height >= 175)
+                        const Divider(height: 1),
+                      if (_translate)
+                        Flexible(
+                          key: const ValueKey('translation'),
                           child: Row(
                             children: [
-                              ReaderNoteMenu(
-                                key: _noteKey,
-                                noteId: _noteId,
-                                decoration: const BoxDecoration(),
-                                axis: Axis.horizontal,
-                                onVisibilityChange: (show) {
-                                  if (mounted && _note && !show)
-                                    _show(note: show);
-                                },
-                                onSizeChanged: () {},
-                                onSaved: widget.onClose,
+                              TranslationMenu(
+                                content: widget.annoContent,
+                                contextText: widget.contextText,
+                                expanded: _expanded,
+                                onExpand: _toggleExpanded,
+                                onClose: widget.onClose,
                               ),
                             ],
                           ),
-                        )),
-                  if (_search)
-                    Flexible(
-                      child: Row(
-                        children: [
-                          SearchMenu(
-                            query: _query,
-                            decoration: const BoxDecoration(),
-                            axis: Axis.horizontal,
+                        ),
+                      if (_noteCreated)
+                        Flexible(
+                          flex: _note ? 1 : 0,
+                          child: Offstage(
+                            offstage: !_note,
+                            child: Row(
+                              children: [
+                                ReaderNoteMenu(
+                                  key: _noteKey,
+                                  noteId: _noteId,
+                                  decoration: const BoxDecoration(),
+                                  axis: Axis.horizontal,
+                                  onVisibilityChange: (show) {
+                                    if (mounted && _note && !show) {
+                                      _show(note: show);
+                                    }
+                                  },
+                                  onSizeChanged: () {},
+                                  onSaved: widget.onClose,
+                                ),
+                              ],
+                            ),
                           ),
-                        ],
-                      ),
-                    ),
-                ],
+                        ),
+                      if (_search)
+                        Flexible(
+                          child: Row(
+                            children: [
+                              SearchMenu(
+                                query: _query,
+                                decoration: const BoxDecoration(),
+                                axis: Axis.horizontal,
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

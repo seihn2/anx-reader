@@ -1,3 +1,13 @@
+## 1.15.0+6355
+- LingoShelf Beta 3 brings a new violet theme with light and dark modes.
+- Select a word to look it up, translate it, or run an AI skill. Expand long translations without starting over.
+- Open offline dictionaries and your vocabulary book directly from Settings.
+- Fixed an issue that could prevent EPUB imports.
+- LingoShelf Beta 3 换上了紫色主题，可切换浅色和深色。
+- 划词后即可查词、翻译或使用 AI 技能。长译文可以全屏阅读，展开时无需重新生成。
+- 在设置首页就能管理离线词典，按语言查看生词本。
+- 修复了部分 EPUB 无法导入的问题。
+
 ## 1.15.0
 - Ci(android): Play Store alpha uploads to the internal track now publish as completed so testers can download without a Console roll-out
 - Fix(sync): Reject WebDAV database upload when the local library has no non-deleted books, to avoid wiping the cloud library with an empty DB (#911, #898 mitigation)

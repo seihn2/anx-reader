@@ -210,41 +210,44 @@ class _TranslationMenuState extends State<TranslationMenu> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  InkWell(
-                                    onTap: long
-                                        ? () => setState(
-                                              () => _showOriginal =
-                                                  !_showOriginal,
-                                            )
-                                        : null,
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            widget.content,
-                                            maxLines: _showOriginal ? null : 1,
-                                            overflow: _showOriginal
-                                                ? TextOverflow.visible
-                                                : TextOverflow.ellipsis,
-                                            style: theme.textTheme.bodyMedium
-                                                ?.copyWith(
-                                              height: 1.45,
-                                              color: colors.onSurfaceVariant,
+                                  if (long || widget.expanded) ...[
+                                    InkWell(
+                                      onTap: long
+                                          ? () => setState(
+                                                () => _showOriginal =
+                                                    !_showOriginal,
+                                              )
+                                          : null,
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              widget.content,
+                                              maxLines:
+                                                  _showOriginal ? null : 1,
+                                              overflow: _showOriginal
+                                                  ? TextOverflow.visible
+                                                  : TextOverflow.ellipsis,
+                                              style: theme.textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                height: 1.45,
+                                                color: colors.onSurfaceVariant,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        if (long)
-                                          Icon(
-                                            _showOriginal
-                                                ? Icons.keyboard_arrow_up
-                                                : Icons.keyboard_arrow_down,
-                                            size: 18,
-                                            color: colors.onSurfaceVariant,
-                                          ),
-                                      ],
+                                          if (long)
+                                            Icon(
+                                              _showOriginal
+                                                  ? Icons.keyboard_arrow_up
+                                                  : Icons.keyboard_arrow_down,
+                                              size: 18,
+                                              color: colors.onSurfaceVariant,
+                                            ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 10),
+                                    const SizedBox(height: 10),
+                                  ],
                                   DefaultTextStyle.merge(
                                     style: TextStyle(
                                       fontSize: 16,

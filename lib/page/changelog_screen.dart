@@ -39,8 +39,9 @@ class _ChangelogScreenState extends State<ChangelogScreen> {
   Future<void> _loadChangelog() async {
     try {
       // Load changelog from assets
-      final String fullChangelog =
-          await rootBundle.loadString('assets/CHANGELOG.md');
+      final String fullChangelog = await rootBundle.loadString(
+        'assets/CHANGELOG.md',
+      );
       _changelogContent = _extractVersionChangelog(fullChangelog);
     } catch (e) {
       AnxLog.warning('Failed to load changelog from assets: $e');
@@ -88,7 +89,11 @@ class _ChangelogScreenState extends State<ChangelogScreen> {
       return _getDefaultChangelog();
     }
 
-    final version = versionMatch.group(1)!;
+    final version = fullChangelog
+            .split('\n')
+            .any((line) => line.trim() == '## ${widget.currentVersion}')
+        ? widget.currentVersion
+        : versionMatch.group(1)!;
     final versionHeader = '## $version';
 
     // Find the version section in the changelog
@@ -148,24 +153,28 @@ class _ChangelogScreenState extends State<ChangelogScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.update,
-                            color: Theme.of(context).colorScheme.primary,
-                            size: 24,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            L10n.of(context).updateFromVersion(lastVersion),
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                              color: Theme.of(context).colorScheme.onSurface,
+                      if (lastVersion != currentVersion)
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.update,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 24,
                             ),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                L10n.of(context).updateFromVersion(lastVersion),
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color:
+                                      Theme.of(context).colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       const SizedBox(height: 4),
                       Text(
                         L10n.of(context).welcomeToVersion(currentVersion),
@@ -184,12 +193,15 @@ class _ChangelogScreenState extends State<ChangelogScreen> {
                     child: StyledMarkdown(data: _changelogContent),
                   ),
                 ),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  child: FilledButton(
-                    onPressed: _onComplete,
-                    child: Text(L10n.of(context).commonOk),
+                SafeArea(
+                  top: false,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    child: FilledButton(
+                      onPressed: _onComplete,
+                      child: Text(L10n.of(context).commonOk),
+                    ),
                   ),
                 ),
               ],

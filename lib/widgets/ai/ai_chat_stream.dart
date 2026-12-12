@@ -201,9 +201,8 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, stack) => Center(
-                child: Text(L10n.of(context).failedToLoadHistoryTip),
-              ),
+              error: (error, stack) =>
+                  Center(child: Text(L10n.of(context).failedToLoadHistoryTip)),
             ),
           ),
         ],
@@ -228,11 +227,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
             Row(
               children: [
                 Column(
@@ -257,7 +252,8 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                   children: [
                     Icon(Icons.circle, size: 10, color: statusColor),
                     DeleteConfirm(
-                        delete: () => _confirmDeleteHistory(context, entry)),
+                      delete: () => _confirmDeleteHistory(context, entry),
+                    ),
                   ],
                 ),
               ],
@@ -381,11 +377,9 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
     _messageController?.close();
 
     final controller = StreamController<List<ChatMessage>>();
-    final stream = ref.read(aiChatProvider.notifier).sendMessageStream(
-          message,
-          ref,
-          isRegenerate,
-        );
+    final stream = ref
+        .read(aiChatProvider.notifier)
+        .sendMessageStream(message, ref, isRegenerate);
 
     setState(() {
       _messageController = controller;
@@ -648,8 +642,9 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                           visualDensity: VisualDensity.compact,
                           labelPadding: EdgeInsets.zero,
                           labelStyle: TextStyle(
-                              fontSize: 13,
-                              color: Theme.of(context).colorScheme.primary),
+                            fontSize: 13,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                           backgroundColor: Theme.of(context)
                               .colorScheme
                               .primary
@@ -712,10 +707,12 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                 ),
                 IconButton.filled(
                   icon: Icon(
-                      _isStreaming
-                          ? Icons.stop_rounded
-                          : Icons.arrow_upward_rounded,
-                      size: 20),
+                    _isStreaming
+                        ? Icons.stop_rounded
+                        : Icons.arrow_upward_rounded,
+                    color: Theme.of(context).colorScheme.onPrimary,
+                    size: 20,
+                  ),
                   onPressed: _isStreaming ? _cancelStreaming : _sendMessage,
                 ),
               ],
@@ -743,18 +740,26 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
             shrinkWrap: true,
             children: [
               Center(
-                  child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.asset('assets/icon/lingoshelf.png',
-                    width: 52, height: 52, cacheWidth: 156),
-              )),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.asset(
+                    'assets/icon/lingoshelf.png',
+                    width: 52,
+                    height: 52,
+                    cacheWidth: 156,
+                  ),
+                ),
+              ),
               const SizedBox(height: 14),
-              Text(L10n.of(context).tryAQuickPrompt,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w600,
-                      color: colors.onSurface)),
+              Text(
+                L10n.of(context).tryAQuickPrompt,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurface,
+                ),
+              ),
               const SizedBox(height: 20),
               for (final prompt in prompts)
                 Padding(
@@ -768,10 +773,15 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                     color: colors.surfaceContainer,
                     child: ListTile(
                       leading: Icon(prompt.$1, color: colors.primary, size: 21),
-                      title: Text(prompt.$2,
-                          style: const TextStyle(fontSize: 15, height: 1.35)),
-                      trailing: Icon(Icons.north_east_rounded,
-                          size: 16, color: colors.onSurfaceVariant),
+                      title: Text(
+                        prompt.$2,
+                        style: const TextStyle(fontSize: 15, height: 1.35),
+                      ),
+                      trailing: Icon(
+                        Icons.north_east_rounded,
+                        size: 16,
+                        color: colors.onSurfaceVariant,
+                      ),
                       onTap: () => _useQuickPrompt(prompt.$3),
                       onLongPress: () =>
                           _useQuickPrompt(prompt.$3, sendImmediately: true),
@@ -808,9 +818,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
           if (widget.trailing != null) ...widget.trailing!,
         ],
       ),
-      drawer: Drawer(
-        child: _buildHistoryDrawer(context),
-      ),
+      drawer: Drawer(child: _buildHistoryDrawer(context)),
       body: EnvVar.isAppStore &&
               Prefs().shouldShowHint(HintKey.aiDataSharingConsent)
           ? _buildDataSharingConsent(context)
@@ -849,7 +857,8 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
                 ),
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * .48),
+                    maxHeight: MediaQuery.sizeOf(context).height * .48,
+                  ),
                   child: SingleChildScrollView(reverse: true, child: inputBox),
                 ),
               ],
@@ -924,11 +933,7 @@ class AiChatStreamState extends ConsumerState<AiChatStream> {
     );
   }
 
-  Widget _buildMessageItem(
-    ChatMessage message,
-    int index,
-    bool isStreaming,
-  ) {
+  Widget _buildMessageItem(ChatMessage message, int index, bool isStreaming) {
     final isUser = message is HumanChatMessage;
     final content = chatMessageDisplayContent(message);
     final parsed = parseReasoningContent(content);
@@ -1246,9 +1251,11 @@ class _CollapsibleTextState extends State<_CollapsibleText> {
               _isExpanded = !_isExpanded;
             });
           },
-          child: Text(_isExpanded
-              ? L10n.of(context).aiHintCollapse
-              : L10n.of(context).aiHintExpand),
+          child: Text(
+            _isExpanded
+                ? L10n.of(context).aiHintCollapse
+                : L10n.of(context).aiHintExpand,
+          ),
         ),
       ],
     );

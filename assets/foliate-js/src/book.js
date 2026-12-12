@@ -899,6 +899,12 @@ const getCSS = ({ fontSize,
         widows: 1;
     }
 
+    body::selection, body *::selection {
+        color: #231744 !important;
+        background-color: #d9ccff !important;
+        text-shadow: none !important;
+    }
+
     body {
         /* Force user writing-mode over EPUB body rules (e.g. vertical-rl in template_rv.css).
            html alone is not enough: body has its own writing-mode from the book stylesheet. */
